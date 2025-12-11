@@ -1,0 +1,43 @@
+services:
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile.dev
+    container_name: opheleon-backend-dev
+    ports:
+      - "3002:3002"
+    restart: unless-stopped
+    networks:
+      - opheleon-network
+    volumes:
+      # Mount source code for hot reload
+      - ./server:/app
+      # Prevent node_modules from being overwritten
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: opheleon-frontend-dev
+    ports:
+      - "5173:5173"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - opheleon-network
+    volumes:
+      # Mount source code for hot reload
+      - .:/app
+      # Prevent node_modules from being overwritten
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - CHOKIDAR_USEPOLLING=true
+
+networks:
+  opheleon-network:
+    driver: bridge

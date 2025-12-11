@@ -1,9 +1,30 @@
 services:
-  opheleon:
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: opheleon-backend
+    ports:
+      - "3002:3002"
+    restart: unless-stopped
+    networks:
+      - opheleon-network
+
+  frontend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: opheleon-app
+    container_name: opheleon-frontend
     ports:
       - "3001:80"
     restart: unless-stopped
+    depends_on:
+      - backend
+    networks:
+      - opheleon-network
+    environment:
+      - VITE_BACKEND_URL=http://backend:3002
+
+networks:
+  opheleon-network:
+    driver: bridge
