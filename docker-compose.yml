@@ -1,0 +1,9 @@
+services:
+  opheleon:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: opheleon-app
+    ports:
+      - "3001:80"
+    restart: unless-stopped
