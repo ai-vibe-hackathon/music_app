@@ -1,10 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
-import './RhythmGame.css'
+import './RhythmGame.scss'
+import SongSelection from './SongSelection'
+import { useCoins } from '../contexts/CoinsContext'
 
 // Backend URL - uses environment variable in Docker, falls back to localhost
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function RhythmGame() {
+  const { addCoins } = useCoins()
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
   const [currentTime, setCurrentTime] = useState(0)
@@ -21,6 +24,11 @@ function RhythmGame() {
   const [multiplier, setMultiplier] = useState(1)
   const [hitEffects, setHitEffects] = useState([])
   const [hitText, setHitText] = useState(null)
+  const [countdown, setCountdown] = useState(null)
+  const [health, setHealth] = useState(100)
+  const [gameOver, setGameOver] = useState(false)
+  const [consecutiveHits, setConsecutiveHits] = useState(0)
+  const [leaderboard, setLeaderboard] = useState([])
 
   const audioRef = useRef(null)
   const canvasRef = useRef(null)
@@ -35,6 +43,8 @@ function RhythmGame() {
   const comboRef = useRef(0)
   const hitEffectsRef = useRef([])
   const nextEffectIdRef = useRef(0)
+  const healthRef = useRef(100)
+  const consecutiveHitsRef = useRef(0)
 
   // Calculate multiplier based on combo count
   const getMultiplier = (comboCount) => {
@@ -48,45 +58,112 @@ function RhythmGame() {
   // Get equalizer colors based on combo level
   const getComboColors = (comboCount) => {
     if (comboCount >= 50) {
-      // Gold/Rainbow for 50+ combo
+      // Light Cyan/Pink for 50+ combo
       return {
-        color1: 'rgba(255, 215, 0, ',
-        color2: 'rgba(255, 165, 0, ',
-        color3: 'rgba(255, 140, 0, ',
-        glow: 'rgba(255, 215, 0, 0.8)'
+        color1: 'rgba(168, 218, 220, ',
+        color2: 'rgba(255, 193, 204, ',
+        color3: 'rgba(179, 156, 208, ',
+        glow: 'rgba(168, 218, 220, 0.8)'
       }
     } else if (comboCount >= 30) {
-      // Red for 30+ combo
+      // Soft Pink for 30+ combo
       return {
-        color1: 'rgba(255, 50, 50, ',
-        color2: 'rgba(200, 0, 0, ',
-        color3: 'rgba(255, 100, 100, ',
-        glow: 'rgba(255, 50, 50, 0.8)'
+        color1: 'rgba(255, 193, 204, ',
+        color2: 'rgba(179, 156, 208, ',
+        color3: 'rgba(255, 193, 204, ',
+        glow: 'rgba(255, 193, 204, 0.8)'
       }
     } else if (comboCount >= 15) {
-      // Orange for 15+ combo
+      // Lavender for 15+ combo
       return {
-        color1: 'rgba(255, 140, 0, ',
-        color2: 'rgba(255, 100, 0, ',
-        color3: 'rgba(255, 165, 0, ',
-        glow: 'rgba(255, 140, 0, 0.8)'
+        color1: 'rgba(179, 156, 208, ',
+        color2: 'rgba(168, 218, 220, ',
+        color3: 'rgba(179, 156, 208, ',
+        glow: 'rgba(179, 156, 208, 0.8)'
       }
     } else if (comboCount >= 5) {
-      // Green for 5+ combo
+      // Light Cyan for 5+ combo
       return {
-        color1: 'rgba(50, 255, 50, ',
-        color2: 'rgba(0, 200, 0, ',
-        color3: 'rgba(100, 255, 100, ',
-        glow: 'rgba(50, 255, 50, 0.8)'
+        color1: 'rgba(168, 218, 220, ',
+        color2: 'rgba(168, 218, 220, ',
+        color3: 'rgba(168, 218, 220, ',
+        glow: 'rgba(168, 218, 220, 0.8)'
       }
     }
-    // Purple (default)
+    // Lavender (default)
     return {
-      color1: 'rgba(138, 43, 226, ',
-      color2: 'rgba(75, 0, 130, ',
-      color3: 'rgba(186, 85, 211, ',
-      glow: 'rgba(186, 85, 211, 0.8)'
+      color1: 'rgba(179, 156, 208, ',
+      color2: 'rgba(168, 218, 220, ',
+      color3: 'rgba(179, 156, 208, ',
+      glow: 'rgba(179, 156, 208, 0.8)'
     }
+  }
+
+  // Get health state visual indicators
+  const getHealthState = (healthValue) => {
+    if (healthValue <= 20) {
+      return {
+        state: 'critical',
+        color: '#FFC1CC', // soft pink for critical
+        borderColor: 'rgba(255, 193, 204, 0.6)',
+        message: 'CRITICAL!'
+      }
+    } else if (healthValue <= 50) {
+      return {
+        state: 'warning',
+        color: '#B39CD0', // lavender for warning
+        borderColor: 'rgba(179, 156, 208, 0.6)',
+        message: 'WARNING!'
+      }
+    } else {
+      return {
+        state: 'healthy',
+        color: '#A8DADC', // light cyan for healthy
+        borderColor: 'rgba(168, 218, 220, 0.3)',
+        message: ''
+      }
+    }
+  }
+
+  // Generate simulated leaderboard
+  const generateLeaderboard = (currentScore) => {
+    const names = [
+      'RhythmMaster', 'BeatKing', 'MelodyQueen', 'NoteNinja', 'ComboChamp',
+      'ScoreHero', 'MusicPro', 'GrooveGod', 'SoundSage', 'TempoTitan'
+    ]
+
+    // Generate 5 random scores around the player's score
+    const baseScores = [
+      Math.floor(currentScore * 1.3 + Math.random() * 5000),
+      Math.floor(currentScore * 1.15 + Math.random() * 3000),
+      Math.floor(currentScore * 0.95 + Math.random() * 2000),
+      Math.floor(currentScore * 0.8 + Math.random() * 1000),
+      Math.floor(currentScore * 0.6 + Math.random() * 500)
+    ]
+
+    const leaderboardData = baseScores.map((score, index) => ({
+      rank: index + 1,
+      name: names[Math.floor(Math.random() * names.length)],
+      score: score,
+      isPlayer: false
+    }))
+
+    // Add player to leaderboard
+    leaderboardData.push({
+      rank: 0,
+      name: 'You',
+      score: currentScore,
+      isPlayer: true
+    })
+
+    // Sort by score and assign ranks
+    leaderboardData.sort((a, b) => b.score - a.score)
+    leaderboardData.forEach((entry, index) => {
+      entry.rank = index + 1
+    })
+
+    // Return top 5
+    return leaderboardData.slice(0, 5)
   }
 
   const GAME_HEIGHT = 600
@@ -148,15 +225,16 @@ function RhythmGame() {
     }
   }
 
-  const handleYoutubeLoad = async () => {
-    if (!youtubeUrl.trim()) return
+  const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
+    const url = urlOverride || youtubeUrl
+    if (!url.trim()) return
 
     setIsLoadingYoutube(true)
     setLoadingProgress('Fetching video info...')
 
     try {
       // Validate YouTube URL
-      if (!youtubeUrl.includes('youtube.com') && !youtubeUrl.includes('youtu.be')) {
+      if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
         alert('Please enter a valid YouTube URL')
         setIsLoadingYoutube(false)
         setLoadingProgress('')
@@ -167,7 +245,7 @@ function RhythmGame() {
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
 
-      const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(youtubeUrl)}`, {
+      const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(url)}`, {
         signal: controller.signal
       })
       clearTimeout(timeoutId)
@@ -187,7 +265,7 @@ function RhythmGame() {
       const notesController = new AbortController()
       const notesTimeoutId = setTimeout(() => notesController.abort(), 120000) // 2 minute timeout for analysis
 
-      const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(youtubeUrl)}&difficulty=medium`, {
+      const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(url)}&difficulty=medium`, {
         signal: notesController.signal
       })
       clearTimeout(notesTimeoutId)
@@ -213,9 +291,9 @@ function RhythmGame() {
       }
 
       // Set the audio URL to stream from backend
-      const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(youtubeUrl)}`
+      const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(url)}`
       setAudioFile(audioUrl)
-      setFileName(`${info.title} - ${info.author}`)
+      setFileName(nameOverride || `${info.title} - ${info.author}`)
       setDuration(info.duration) // Set duration from info
       setScore(0)
 
@@ -247,6 +325,10 @@ function RhythmGame() {
       setMultiplier(1)
       comboRef.current = 0
       setLoadingProgress('')
+      setIsLoadingYoutube(false)
+
+      // Start countdown and auto-play
+      startCountdown()
 
     } catch (error) {
       console.error('YouTube load failed:', error);
@@ -256,9 +338,37 @@ function RhythmGame() {
         alert('Failed to load YouTube audio. Make sure the backend server is running.')
       }
       setLoadingProgress('')
+      setIsLoadingYoutube(false)
     }
-    setIsLoadingYoutube(false)
   }
+
+  const startCountdown = () => {
+    setCountdown(3)
+  }
+
+  // Countdown effect
+  useEffect(() => {
+    if (countdown === null) return
+
+    if (countdown === 0) {
+      // Start playing
+      if (audioRef.current) {
+        audioRef.current.play()
+        setIsPlaying(true)
+        if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+          audioContextRef.current.resume()
+        }
+      }
+      setCountdown(null)
+      return
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown(countdown - 1)
+    }, 1000)
+
+    return () => clearTimeout(timer)
+  }, [countdown])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -288,7 +398,8 @@ function RhythmGame() {
     if (!audioContextRef.current) {
       const audioContext = new (window.AudioContext || window.webkitAudioContext)()
       const analyser = audioContext.createAnalyser()
-      analyser.fftSize = 256
+      analyser.fftSize = 2048 // Increased for better frequency resolution
+      analyser.smoothingTimeConstant = 0.7 // Smooth out the data
 
       const source = audioContext.createMediaElementSource(audioRef.current)
       source.connect(analyser)
@@ -297,6 +408,11 @@ function RhythmGame() {
       audioContextRef.current = audioContext
       analyserRef.current = analyser
       sourceRef.current = source
+
+      // Resume audio context if it's suspended (required by browsers)
+      if (audioContext.state === 'suspended') {
+        audioContext.resume()
+      }
     }
 
     return () => {
@@ -318,7 +434,7 @@ function RhythmGame() {
 
     const centerX = canvas.width / 2
     const centerY = canvas.height / 2
-    const radius = (Math.min(centerX, centerY) - 30) * 0.588  // 0.42 * 1.4 = 0.588 (40% increase)
+    const radius = (Math.min(centerX, centerY) - 30) * 0.7056  // 0.588 * 1.2 = 0.7056 (20% increase)
 
     let animationTime = 0
 
@@ -331,58 +447,77 @@ function RhythmGame() {
       ctx.fillStyle = 'rgb(10, 10, 15)'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-      const points = 180
-      const step = Math.floor(bufferLength / points)
+      const barCount = 120 // Increased number of bars for better coverage
+      const step = Math.floor(bufferLength / barCount)
 
       // Get current combo colors
       const colors = getComboColors(comboRef.current)
 
-      // Draw multiple wave layers for depth
-      for (let layer = 0; layer < 3; layer++) {
-        const layerRadius = radius * (1 - layer * 0.15)
-        const layerAlpha = 0.3 - layer * 0.08
+      // Calculate average intensity for bass and overall energy
+      const bassRange = Math.floor(bufferLength * 0.1)
+      const bassAvg = dataArray.slice(0, bassRange).reduce((a, b) => a + b, 0) / bassRange / 255
 
+      // Draw circular bar equalizer around the circumference
+      const baseRadius = radius * 0.65 // Inner circle radius
+      const maxBarHeight = radius * 0.35 // Maximum bar length
+
+      // Draw each bar - use <= to include the final bar for full 360 coverage
+      for (let i = 0; i <= barCount; i++) {
+        const dataIndex = (i * step) % bufferLength
+        const value = dataArray[dataIndex] || 0
+
+        // Calculate bar height based on audio data
+        const normalizedValue = value / 255
+        const barHeight = normalizedValue * maxBarHeight
+
+        // Calculate angle for this bar - start from 12 o'clock position and distribute evenly around full circle
+        const angle = (i / barCount) * Math.PI * 2 * radius
+
+        // Calculate bar width to fill the circumference with larger gaps
+        const barWidth = (Math.PI * 2 * baseRadius) / barCount
+        const innerX = centerX + Math.cos(angle) * baseRadius
+        const innerY = centerY + Math.sin(angle) * baseRadius
+        const outerX = centerX + Math.cos(angle) * (baseRadius + barHeight)
+        const outerY = centerY + Math.sin(angle) * (baseRadius + barHeight)
+
+        // Draw bar as a line with rounded caps
         ctx.beginPath()
-        for (let i = 0; i <= points; i++) {
-          const dataIndex = (i * step + layer * 20) % bufferLength
-          const value = dataArray[dataIndex] || 0
+        ctx.moveTo(innerX, innerY)
+        ctx.lineTo(outerX, outerY)
 
-          // Create flowing wave effect with sine wave modulation
-          const waveModulation = Math.sin(i * 0.1 + animationTime + layer) * 0.3 + 1
-          const waveHeight = (value / 255) * (radius * 0.35) * waveModulation
-          const angle = (i / points) * Math.PI * 2
-
-          const x = centerX + Math.cos(angle) * (layerRadius + waveHeight)
-          const y = centerY + Math.sin(angle) * (layerRadius + waveHeight)
-
-          if (i === 0) {
-            ctx.moveTo(x, y)
-          } else {
-            ctx.lineTo(x, y)
-          }
-        }
-        ctx.closePath()
-
-        // Dynamic gradient based on audio intensity and combo
-        const avgIntensity = dataArray.reduce((a, b) => a + b, 0) / bufferLength
-        const intensityFactor = avgIntensity / 255
-
-        const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
-        gradient.addColorStop(0, `${colors.color1}${layerAlpha + intensityFactor * 0.3})`)
-        gradient.addColorStop(0.5, `${colors.color2}${layerAlpha + intensityFactor * 0.2})`)
-        gradient.addColorStop(1, `${colors.color3}${layerAlpha + intensityFactor * 0.3})`)
-        ctx.fillStyle = gradient
-        ctx.fill()
-
-        ctx.strokeStyle = `${colors.color3}${0.4 + intensityFactor * 0.4})`
-        ctx.lineWidth = 2
+        // Color gradient based on intensity
+        const barAlpha = 0.6 + normalizedValue * 0.4
+        ctx.strokeStyle = `${colors.color2}${barAlpha})`
+        ctx.lineWidth = barWidth
+        ctx.lineCap = 'round'
         ctx.stroke()
+
+        // Add glow effect for high values
+        if (normalizedValue > 0.5) {
+          ctx.shadowBlur = 10
+          ctx.shadowColor = colors.glow
+          ctx.stroke()
+          ctx.shadowBlur = 0
+        }
       }
 
-      // Draw animated inner circle with pulsing effect
+      // Draw base circle outline
+      ctx.beginPath()
+      ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2)
+      ctx.strokeStyle = `${colors.color3}0.3)`
+      ctx.lineWidth = 2
+      ctx.stroke()
+
+      // Draw inner filled circle for contrast
+      ctx.beginPath()
+      ctx.arc(centerX, centerY, baseRadius * 0.7, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(10, 10, 15, 0.9)'
+      ctx.fill()
+
+      // Draw animated center circle with rhythm-reactive pulsing effect
       const avgValue = dataArray.reduce((a, b) => a + b, 0) / bufferLength
-      const pulseEffect = (avgValue / 255) * 0.2 + 1
-      const innerRadius = radius * 0.25 * pulseEffect
+      const pulseEffect = (avgValue / 255) * 0.3 + (bassAvg * 0.2) + 1
+      const innerRadius = radius * 0.2 * pulseEffect
 
       ctx.beginPath()
       ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2)
@@ -393,26 +528,11 @@ function RhythmGame() {
       ctx.fillStyle = centerGradient
       ctx.fill()
 
-      // Add animated glow effect to center
-      ctx.shadowBlur = 20 + avgValue / 255 * 30
+      // Add rhythm-reactive glow effect to center
+      ctx.shadowBlur = 20 + avgValue / 255 * 30 + bassAvg * 20
       ctx.shadowColor = colors.glow
       ctx.fill()
       ctx.shadowBlur = 0
-
-      // Draw flowing particles around the circle
-      const particleCount = 12
-      for (let i = 0; i < particleCount; i++) {
-        const particleAngle = (i / particleCount) * Math.PI * 2 + animationTime * 0.5
-        const particleDistance = radius * 0.6 + Math.sin(animationTime * 2 + i) * 10
-        const particleX = centerX + Math.cos(particleAngle) * particleDistance
-        const particleY = centerY + Math.sin(particleAngle) * particleDistance
-        const particleSize = 3 + Math.sin(animationTime * 3 + i) * 2
-
-        ctx.beginPath()
-        ctx.arc(particleX, particleY, particleSize, 0, Math.PI * 2)
-        ctx.fillStyle = `${colors.color3}${0.6 + Math.sin(animationTime * 2 + i) * 0.3})`
-        ctx.fill()
-      }
     }
 
     draw()
@@ -654,6 +774,26 @@ function RhythmGame() {
       // Clear canvas to transparent instead of black background
       ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT)
 
+      // Get health state for visual effects
+      const healthState = getHealthState(healthRef.current)
+
+      // Draw health indicator border around game area
+      if (healthState.state === 'critical') {
+        ctx.strokeStyle = healthState.borderColor
+        ctx.lineWidth = 6
+        ctx.shadowBlur = 15
+        ctx.shadowColor = healthState.color
+        ctx.strokeRect(0, 0, GAME_WIDTH, GAME_HEIGHT)
+        ctx.shadowBlur = 0
+      } else if (healthState.state === 'warning') {
+        ctx.strokeStyle = healthState.borderColor
+        ctx.lineWidth = 4
+        ctx.shadowBlur = 10
+        ctx.shadowColor = healthState.color
+        ctx.strokeRect(0, 0, GAME_WIDTH, GAME_HEIGHT)
+        ctx.shadowBlur = 0
+      }
+
       // Draw lanes
       for (let i = 0; i < 3; i++) {
         ctx.strokeStyle = 'rgba(167, 139, 250, 0.25)'
@@ -661,11 +801,11 @@ function RhythmGame() {
         ctx.strokeRect(i * LANE_WIDTH, 0, LANE_WIDTH, GAME_HEIGHT)
       }
 
-      // Draw hit line
-      ctx.strokeStyle = '#34d399'
+      // Draw hit line with health-based color
+      ctx.strokeStyle = healthState.state === 'critical' ? healthState.color : '#A8DADC'
       ctx.lineWidth = 3
       ctx.shadowBlur = 10
-      ctx.shadowColor = 'rgba(52, 211, 153, 0.6)'
+      ctx.shadowColor = healthState.state === 'critical' ? healthState.borderColor : 'rgba(168, 218, 220, 0.6)'
       ctx.beginPath()
       ctx.moveTo(0, HIT_LINE_Y)
       ctx.lineTo(GAME_WIDTH, HIT_LINE_Y)
@@ -674,7 +814,7 @@ function RhythmGame() {
 
       // Draw lane labels
       const labels = ['Q', 'W', 'E']
-      ctx.fillStyle = '#e4e4e7'
+      ctx.fillStyle = '#E4E4E4'
       ctx.font = 'bold 16px Arial'
       ctx.textAlign = 'center'
       for (let i = 0; i < 3; i++) {
@@ -682,9 +822,9 @@ function RhythmGame() {
         ctx.fillText(labels[i], x, GAME_HEIGHT - 20)
 
         if (pressedKeys[labels[i].toLowerCase()]) {
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.25)'
+          ctx.fillStyle = 'rgba(168, 218, 220, 0.25)'
           ctx.fillRect(i * LANE_WIDTH, HIT_LINE_Y - 40, LANE_WIDTH, 80)
-          ctx.fillStyle = '#e4e4e7'
+          ctx.fillStyle = '#E4E4E4'
         }
       }
 
@@ -701,11 +841,28 @@ function RhythmGame() {
 
         notesRef.current = notesRef.current.filter(note => {
           if (note.y > GAME_HEIGHT) {
-            // Note was missed - reset combo
-            if (!note.hit) {
+            // Note was missed - decrease health and reset combo
+            if (!note.hit && !gameOver) {
               comboRef.current = 0
               setCombo(0)
               setMultiplier(1)
+
+              // Reset consecutive hits
+              consecutiveHitsRef.current = 0
+              setConsecutiveHits(0)
+
+              // Decrease health by 10
+              healthRef.current = Math.max(0, healthRef.current - 10)
+              setHealth(healthRef.current)
+
+              // Check for game over
+              if (healthRef.current <= 0) {
+                setGameOver(true)
+                if (audioRef.current) {
+                  audioRef.current.pause()
+                  setIsPlaying(false)
+                }
+              }
             }
             return false
           }
@@ -717,18 +874,18 @@ function RhythmGame() {
         if (!note.hit) {
           const x = note.lane * LANE_WIDTH + LANE_WIDTH / 2 - 40
 
-          // Muted neon pink/purple note
+          // Soft pink/lavender note gradient
           const gradient = ctx.createLinearGradient(x, note.y, x + 80, note.y + NOTE_HEIGHT)
-          gradient.addColorStop(0, '#ec4899')
-          gradient.addColorStop(1, '#a855f7')
+          gradient.addColorStop(0, '#FFC1CC')
+          gradient.addColorStop(1, '#B39CD0')
           ctx.fillStyle = gradient
           ctx.fillRect(x, note.y, 80, NOTE_HEIGHT)
 
           // Glowing border
-          ctx.strokeStyle = '#f9a8d4'
+          ctx.strokeStyle = '#FFC1CC'
           ctx.lineWidth = 2
           ctx.shadowBlur = 8
-          ctx.shadowColor = 'rgba(236, 72, 153, 0.6)'
+          ctx.shadowColor = 'rgba(255, 193, 204, 0.6)'
           ctx.strokeRect(x, note.y, 80, NOTE_HEIGHT)
           ctx.shadowBlur = 0
         }
@@ -750,16 +907,16 @@ function RhythmGame() {
       // Draw hit effect particles
       hitEffectsRef.current.forEach(particle => {
         const size = 6 * particle.life
-        ctx.fillStyle = `rgba(52, 211, 153, ${particle.life})`
+        ctx.fillStyle = `rgba(168, 218, 220, ${particle.life})`
         ctx.shadowBlur = 15
-        ctx.shadowColor = 'rgba(52, 211, 153, 0.8)'
+        ctx.shadowColor = 'rgba(168, 218, 220, 0.8)'
         ctx.beginPath()
         ctx.arc(particle.x, particle.y, size, 0, Math.PI * 2)
         ctx.fill()
         ctx.shadowBlur = 0
 
         // Inner glow
-        ctx.fillStyle = `rgba(167, 139, 250, ${particle.life * 0.8})`
+        ctx.fillStyle = `rgba(255, 193, 204, ${particle.life * 0.8})`
         ctx.beginPath()
         ctx.arc(particle.x, particle.y, size * 0.5, 0, Math.PI * 2)
         ctx.fill()
@@ -800,6 +957,16 @@ function RhythmGame() {
           // Calculate and set multiplier
           const newMultiplier = getMultiplier(comboRef.current)
           setMultiplier(newMultiplier)
+
+          // Increment consecutive hits
+          consecutiveHitsRef.current += 1
+          setConsecutiveHits(consecutiveHitsRef.current)
+
+          // Increase health on consecutive hits (every 5 hits)
+          if (consecutiveHitsRef.current % 5 === 0 && !gameOver) {
+            healthRef.current = Math.min(100, healthRef.current + 5)
+            setHealth(healthRef.current)
+          }
 
           // Add score with multiplier
           setScore(prev => prev + Math.floor(100 * newMultiplier))
@@ -868,6 +1035,16 @@ function RhythmGame() {
             const newMultiplier = getMultiplier(comboRef.current)
             setMultiplier(newMultiplier)
 
+            // Increment consecutive hits
+            consecutiveHitsRef.current += 1
+            setConsecutiveHits(consecutiveHitsRef.current)
+
+            // Increase health on consecutive hits (every 5 hits)
+            if (consecutiveHitsRef.current % 5 === 0 && !gameOver) {
+              healthRef.current = Math.min(100, healthRef.current + 5)
+              setHealth(healthRef.current)
+            }
+
             // Add score with multiplier
             setScore(prev => prev + Math.floor(100 * newMultiplier))
             notesRef.current = notesRef.current.filter(n => n.id !== hitNote.id)
@@ -894,6 +1071,13 @@ function RhythmGame() {
     }
   }, [])
 
+  // Update leaderboard when score changes
+  useEffect(() => {
+    if (score > 0) {
+      setLeaderboard(generateLeaderboard(score))
+    }
+  }, [score])
+
   const handlePlay = () => {
     if (audioRef.current) {
       audioRef.current.play()
@@ -913,16 +1097,57 @@ function RhythmGame() {
 
   const handleStop = () => {
     if (audioRef.current) {
+      // Award coins based on score before resetting
+      if (score > 0) {
+        const coinsEarned = Math.floor(score / 100) // 1 coin per 100 points
+        addCoins(coinsEarned)
+      }
+
       audioRef.current.pause()
       audioRef.current.currentTime = 0
-      setIsPlaying(false)
-      setScore(0)
-      notesRef.current = []
-      setNotes([])
-      setCombo(0)
-      setMultiplier(1)
-      comboRef.current = 0
     }
+
+    // Reset all game state
+    setIsPlaying(false)
+    setScore(0)
+    notesRef.current = []
+    setNotes([])
+    setCombo(0)
+    setMultiplier(1)
+    comboRef.current = 0
+    setHealth(100)
+    healthRef.current = 100
+    setGameOver(false)
+    setConsecutiveHits(0)
+    consecutiveHitsRef.current = 0
+    setCurrentTime(0)
+    setDuration(0)
+    setHitEffects([])
+    hitEffectsRef.current = []
+    setHitText(null)
+    setCountdown(null)
+
+    // Reset audio and file state
+    setAudioFile(null)
+    setFileName('')
+    setYoutubeUrl('')
+
+    // Clear animation frames
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current)
+      animationRef.current = null
+    }
+    if (gameAnimationRef.current) {
+      cancelAnimationFrame(gameAnimationRef.current)
+      gameAnimationRef.current = null
+    }
+
+    // Reset refs
+    nextNoteIdRef.current = 0
+    nextEffectIdRef.current = 0
+
+    // Show song selection screen again
+    setShowSongSelection(true)
   }
 
   const handleScrub = (event) => {
@@ -942,67 +1167,62 @@ function RhythmGame() {
 
   return (
     <div className="rhythm-game-container">
-      <div className="file-upload-section">
-        {showSongSelection ? (
-          <>
-            <div className="youtube-container">
-              <input
-                type="text"
-                placeholder="Paste YouTube URL here..."
-                value={youtubeUrl}
-                onChange={(e) => setYoutubeUrl(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleYoutubeLoad()}
-                className="youtube-input"
-              />
-              <button onClick={handleYoutubeLoad} disabled={isLoadingYoutube} className="youtube-btn">
-                {isLoadingYoutube ? (loadingProgress || 'Loading...') : '▶ Load'}
-              </button>
-            </div>
-            {loadingProgress && (
-              <div className="loading-progress">{loadingProgress}</div>
-            )}
-
-            <div className="divider">OR</div>
-
-            <div className="file-input-wrapper">
-              <input
-                id="file-input"
-                type="file"
-                accept="audio/*"
-                onChange={handleFileUpload}
-                className="file-input"
-              />
-              <label htmlFor="file-input" className="file-input-label">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-                Upload Local File
-              </label>
-            </div>
-
-            <div className="divider">OR</div>
-          </>
-        ) : (
-          <div className="selected-song-display">
-            <div className="selected-song-info">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      {showSongSelection ? (
+        <div className="full-page-song-selection">
+          <h1 className="game-title">Rhythm Game</h1>
+          <SongSelection
+            onSongSelect={(song) => {
+              setYoutubeUrl(song.youtubeUrl)
+              handleYoutubeLoad(song.youtubeUrl, `${song.title} - ${song.artist}`)
+            }}
+            isLoading={isLoadingYoutube}
+            loadingProgress={loadingProgress}
+          />
+        </div>
+      ) : (
+        <>
+          <div className="game-top-bar">
+            <button
+              onClick={() => {
+                // Stop audio
+                if (audioRef.current) {
+                  audioRef.current.pause()
+                  audioRef.current.currentTime = 0
+                  setIsPlaying(false)
+                }
+                // Reset game state
+                setScore(0)
+                setCombo(0)
+                setMultiplier(1)
+                setHealth(100)
+                setGameOver(false)
+                setCountdown(null)
+                setConsecutiveHits(0)
+                healthRef.current = 100
+                comboRef.current = 0
+                consecutiveHitsRef.current = 0
+                notesRef.current = []
+                hitEffectsRef.current = []
+                // Go back to song selection
+                setShowSongSelection(true)
+                setAudioFile(null)
+                setFileName('')
+              }}
+              className="back-to-selection-btn"
+            >
+              ← Back to Song Selection
+            </button>
+            <div className="selected-song-info-compact">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 18V5l12-2v13"></path>
                 <circle cx="6" cy="18" r="3"></circle>
                 <circle cx="18" cy="16" r="3"></circle>
               </svg>
-              <span className="selected-song-name">{fileName}</span>
+              <span className="selected-song-name-compact">{fileName}</span>
             </div>
-            <button onClick={() => setShowSongSelection(true)} className="change-song-btn">
-              ← Change Song
-            </button>
           </div>
-        )}
-      </div>
 
-      {audioFile && (
-        <div className="player-section">
+          <div className="player-section">
           <audio ref={audioRef} src={audioFile} crossOrigin="anonymous" />
 
           <div className="scrubber-container">
@@ -1020,23 +1240,6 @@ function RhythmGame() {
             </div>
           </div>
 
-          <div className="controls">
-            <button
-              onClick={handlePlay}
-              className={`control-btn ${isPlaying ? 'active' : ''}`}
-              disabled={isPlaying}
-            >
-              ▶ Play
-            </button>
-            <button
-              onClick={handlePause}
-              className={`control-btn ${!isPlaying && currentTime > 0 ? 'active' : ''}`}
-              disabled={!isPlaying}
-            >
-              ⏸ Pause
-            </button>
-            <button onClick={handleStop} className="control-btn">⏹ Stop</button>
-          </div>
 
           <div className="game-section">
             <canvas
@@ -1046,6 +1249,25 @@ function RhythmGame() {
               className="equalizer-canvas-backdrop"
             />
 
+            {/* Leaderboard */}
+            {leaderboard.length > 0 && (
+              <div className="leaderboard">
+                <h3 className="leaderboard-title">Top 5</h3>
+                <div className="leaderboard-entries">
+                  {leaderboard.map((entry, index) => (
+                    <div
+                      key={index}
+                      className={`leaderboard-entry ${entry.isPlayer ? 'player-entry' : ''}`}
+                    >
+                      <span className="entry-rank">#{entry.rank}</span>
+                      <span className="entry-name">{entry.name}</span>
+                      <span className="entry-score">{entry.score.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="game-overlay">
               <div className="game-header">
                 <h2 className="score">Score: {score}</h2>
@@ -1053,6 +1275,14 @@ function RhythmGame() {
                   Press Q, W, E when notes reach the green line
                 </p>
               </div>
+
+              {countdown !== null && (
+                <div className="countdown-overlay">
+                  <div className="countdown-number">
+                    {countdown === 0 ? 'GO!' : countdown}
+                  </div>
+                </div>
+              )}
 
               {combo > 0 && (
                 <div className="combo-overlay">
@@ -1074,6 +1304,34 @@ function RhythmGame() {
                 </div>
               )}
 
+              {/* Health warning indicator */}
+              {!gameOver && health <= 50 && (
+                <div className="health-warning-overlay">
+                  <span className="health-warning-text" style={{
+                    color: health <= 20 ? '#FFC1CC' : '#B39CD0',
+                    textShadow: health <= 20
+                      ? '0 0 10px rgba(255, 193, 204, 0.8)'
+                      : '0 0 10px rgba(179, 156, 208, 0.8)'
+                  }}>
+                    {getHealthState(health).message}
+                  </span>
+                </div>
+              )}
+
+              {/* Game Over overlay */}
+              {gameOver && (
+                <div className="game-over-overlay">
+                  <div className="game-over-content">
+                    <h2 className="game-over-title">Game Over!</h2>
+                    <p className="game-over-score">Final Score: {score}</p>
+                    <p className="game-over-combo">Best Combo: {combo}</p>
+                    <button onClick={handleStop} className="restart-btn">
+                      Play Again
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <canvas
                 ref={gameCanvasRef}
                 width={GAME_WIDTH}
@@ -1083,6 +1341,8 @@ function RhythmGame() {
             </div>
           </div>
         </div>
+
+        </>
       )}
     </div>
   )

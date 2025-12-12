@@ -1,9 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
-import './DinoGame.css'
+import './DinoGame.scss'
+import SongSelection from './SongSelection'
+import { useCoins } from '../contexts/CoinsContext'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function DinoGame() {
+  const { addCoins } = useCoins()
   const [gameStarted, setGameStarted] = useState(false)
   const [score, setScore] = useState(0)
   const [highScore, setHighScore] = useState(0)
@@ -17,6 +20,8 @@ function DinoGame() {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
+  const [countdown, setCountdown] = useState(null)
+  const [leaderboard, setLeaderboard] = useState([])
 
   const canvasRef = useRef(null)
   const animationRef = useRef(null)
@@ -35,22 +40,19 @@ function DinoGame() {
   const gameStateRef = useRef({
     dino: {
       x: 50,
-      y: 200,
+      lane: 1, // 0 = top lane, 1 = middle lane, 2 = bottom lane
       width: 40,
-      height: 50,
-      velocityY: 0,
-      isJumping: false
+      height: 50
     },
     obstacles: [],
     score: 0,
-    gameSpeed: 5,
-    gravity: 0.6,
-    jumpStrength: -12
+    gameSpeed: 5
   })
 
   const CANVAS_WIDTH = 800
-  const CANVAS_HEIGHT = 300
-  const GROUND_Y = 250
+  const CANVAS_HEIGHT = 400
+  const LANE_HEIGHT = 100
+  const LANE_Y_POSITIONS = [50, 150, 250] // Y positions for top, middle, and bottom lanes
 
   const SAMPLE_TRACKS = [
     {
@@ -72,6 +74,47 @@ function DinoGame() {
       url: '/sample3.mp3'
     }
   ]
+
+  // Generate simulated leaderboard
+  const generateLeaderboard = (currentScore) => {
+    const names = [
+      'SpeedDemon', 'DinoMaster', 'LaneSwitch', 'RhythmRunner', 'BeatDodger',
+      'FastFingers', 'MusicalDino', 'GrooveRunner', 'SwiftSwap', 'TempoTracker'
+    ]
+
+    // Generate 5 random scores around the player's score
+    const baseScores = [
+      Math.floor(currentScore * 1.4 + Math.random() * 3000),
+      Math.floor(currentScore * 1.2 + Math.random() * 2000),
+      Math.floor(currentScore * 0.9 + Math.random() * 1500),
+      Math.floor(currentScore * 0.75 + Math.random() * 1000),
+      Math.floor(currentScore * 0.5 + Math.random() * 500)
+    ]
+
+    const leaderboardData = baseScores.map((score, index) => ({
+      rank: index + 1,
+      name: names[Math.floor(Math.random() * names.length)],
+      score: score,
+      isPlayer: false
+    }))
+
+    // Add player to leaderboard
+    leaderboardData.push({
+      rank: 0,
+      name: 'You',
+      score: currentScore,
+      isPlayer: true
+    })
+
+    // Sort by score and assign ranks
+    leaderboardData.sort((a, b) => b.score - a.score)
+    leaderboardData.forEach((entry, index) => {
+      entry.rank = index + 1
+    })
+
+    // Return top 5
+    return leaderboardData.slice(0, 5)
+  }
 
   const handleFileUpload = (event) => {
     const file = event.target.files[0]
@@ -99,14 +142,15 @@ function DinoGame() {
     setShowSongSelection(false)
   }
 
-  const handleYoutubeLoad = async () => {
-    if (!youtubeUrl.trim()) return
+  const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
+    const url = urlOverride || youtubeUrl
+    if (!url.trim()) return
 
     setIsLoadingYoutube(true)
     setLoadingProgress('Fetching video info...')
 
     try {
-      if (!youtubeUrl.includes('youtube.com') && !youtubeUrl.includes('youtu.be')) {
+      if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
         alert('Please enter a valid YouTube URL')
         setIsLoadingYoutube(false)
         setLoadingProgress('')
@@ -116,7 +160,7 @@ function DinoGame() {
       const controller = new AbortController()
       const timeoutId = setTimeout(() => controller.abort(), 30000)
 
-      const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(youtubeUrl)}`, {
+      const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(url)}`, {
         signal: controller.signal
       })
       clearTimeout(timeoutId)
@@ -137,7 +181,7 @@ function DinoGame() {
       const notesController = new AbortController()
       const notesTimeoutId = setTimeout(() => notesController.abort(), 120000)
 
-      const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(youtubeUrl)}&difficulty=medium`, {
+      const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(url)}&difficulty=medium`, {
         signal: notesController.signal
       })
       clearTimeout(notesTimeoutId)
@@ -163,12 +207,13 @@ function DinoGame() {
         audioRef.current.currentTime = 0
       }
 
-      const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(youtubeUrl)}`
+      const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(url)}`
       setAudioFile(audioUrl)
-      setFileName(`${info.title} - ${info.author}`)
+      setFileName(nameOverride || `${info.title} - ${info.author}`)
       setYoutubeUrl('')
       setShowSongSelection(false)
       setLoadingProgress('')
+      setIsLoadingYoutube(false)
 
       // Store AI-generated beats for obstacle spawning
       if (generatedBeats.length > 0) {
@@ -176,6 +221,9 @@ function DinoGame() {
       } else {
         window.aiGeneratedBeats = null
       }
+
+      // Start countdown and auto-play
+      startCountdown()
 
     } catch (error) {
       console.error('YouTube load failed:', error)
@@ -185,9 +233,38 @@ function DinoGame() {
         alert('Failed to load YouTube audio. Make sure the backend server is running.')
       }
       setLoadingProgress('')
+      setIsLoadingYoutube(false)
     }
-    setIsLoadingYoutube(false)
   }
+
+  const startCountdown = () => {
+    setCountdown(3)
+  }
+
+  // Countdown effect
+  useEffect(() => {
+    if (countdown === null) return
+
+    if (countdown === 0) {
+      // Start playing
+      setGameStarted(true)
+      if (audioRef.current) {
+        audioRef.current.play()
+        setIsPlaying(true)
+        if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+          audioContextRef.current.resume()
+        }
+      }
+      setCountdown(null)
+      return
+    }
+
+    const timer = setTimeout(() => {
+      setCountdown(countdown - 1)
+    }, 1000)
+
+    return () => clearTimeout(timer)
+  }, [countdown])
 
   const handlePlay = () => {
     if (audioRef.current) {
@@ -216,6 +293,12 @@ function DinoGame() {
 
   const handleStop = () => {
     if (audioRef.current) {
+      // Award coins based on score before resetting
+      if (score > 0) {
+        const coinsEarned = Math.floor(score / 50) // 1 coin per 50 points
+        addCoins(coinsEarned)
+      }
+
       audioRef.current.pause()
       audioRef.current.currentTime = 0
       setIsPlaying(false)
@@ -312,9 +395,7 @@ function DinoGame() {
     let frameCount = 0
 
     const resetGame = () => {
-      gameState.dino.y = 200
-      gameState.dino.velocityY = 0
-      gameState.dino.isJumping = false
+      gameState.dino.lane = 1 // Start in middle lane
       gameState.obstacles = []
       gameState.score = 0
       gameState.gameSpeed = 5
@@ -330,15 +411,29 @@ function DinoGame() {
       }
     }
 
-    const jump = () => {
-      if (!gameState.dino.isJumping && gameStarted && !gameOver) {
-        gameState.dino.velocityY = gameState.jumpStrength
-        gameState.dino.isJumping = true
+    const switchLaneUp = () => {
+      if (gameStarted && !gameOver && gameState.dino.lane > 0) {
+        gameState.dino.lane -= 1
+      }
+    }
+
+    const switchLaneDown = () => {
+      if (gameStarted && !gameOver && gameState.dino.lane < 2) {
+        gameState.dino.lane += 1
       }
     }
 
     const handleKeyDown = (e) => {
-      if (e.code === 'Space' || e.code === 'ArrowUp') {
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (!gameStarted) {
+          setGameStarted(true)
+          resetGame()
+        } else if (gameOver) {
+          setGameStarted(true)
+          resetGame()
+        }
+      } else if (e.code === 'ArrowUp') {
         e.preventDefault()
         if (!gameStarted) {
           setGameStarted(true)
@@ -347,7 +442,18 @@ function DinoGame() {
           setGameStarted(true)
           resetGame()
         } else {
-          jump()
+          switchLaneUp()
+        }
+      } else if (e.code === 'ArrowDown') {
+        e.preventDefault()
+        if (!gameStarted) {
+          setGameStarted(true)
+          resetGame()
+        } else if (gameOver) {
+          setGameStarted(true)
+          resetGame()
+        } else {
+          switchLaneDown()
         }
       }
     }
@@ -359,27 +465,34 @@ function DinoGame() {
       } else if (gameOver) {
         setGameStarted(true)
         resetGame()
-      } else {
-        jump()
       }
+      // Remove lane switching on click to avoid conflicts with keyboard
     }
 
-    const spawnObstacle = () => {
+    const spawnObstacle = (lane = null) => {
+      // If lane is not specified, randomly choose one from 0-2
+      const obstacleLane = lane !== null ? lane : Math.floor(Math.random() * 3)
       gameState.obstacles.push({
         x: CANVAS_WIDTH,
-        y: GROUND_Y - 30,
-        width: 20,
-        height: 30,
-        type: 'cactus'
+        lane: obstacleLane,
+        width: 30,
+        height: 40,
+        type: 'obstacle'
       })
     }
 
     const checkCollision = (dino, obstacle) => {
+      // Only check collision if dino and obstacle are in the same lane
+      if (dino.lane !== obstacle.lane) return false
+
+      const dinoY = LANE_Y_POSITIONS[dino.lane]
+      const obstacleY = LANE_Y_POSITIONS[obstacle.lane]
+
       return (
         dino.x < obstacle.x + obstacle.width - 5 &&
         dino.x + dino.width - 5 > obstacle.x &&
-        dino.y < obstacle.y + obstacle.height - 5 &&
-        dino.y + dino.height - 5 > obstacle.y
+        dinoY < obstacleY + obstacle.height - 5 &&
+        dinoY + dino.height - 5 > obstacleY
       )
     }
 
@@ -434,9 +547,9 @@ function DinoGame() {
       const highEnergy = highAvg / (avgHigh + 1)
 
       // Detect beat if energy spike is significant
-      const beatThreshold = 1.3
+      const beatThreshold = 1.2 // Lowered from 1.3 to make beats more sensitive
       const timeSinceLastBeat = Date.now() - beatHistory.lastBeatTime
-      const minTimeBetweenBeats = 250 // ms
+      const minTimeBetweenBeats = 150 // Reduced from 250ms to allow more frequent obstacles
 
       const isBeat = (
         (bassEnergy > beatThreshold || midEnergy > beatThreshold || highEnergy > beatThreshold) &&
@@ -460,34 +573,64 @@ function DinoGame() {
       ctx.fillStyle = '#f7f7f7'
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 
-      // Draw ground
+      // Draw lanes
       ctx.strokeStyle = '#535353'
       ctx.lineWidth = 2
+
+      // Top lane border (top)
       ctx.beginPath()
-      ctx.moveTo(0, GROUND_Y)
-      ctx.lineTo(CANVAS_WIDTH, GROUND_Y)
+      ctx.moveTo(0, 25)
+      ctx.lineTo(CANVAS_WIDTH, 25)
       ctx.stroke()
+
+      // Top lane border (bottom) / Middle lane border (top)
+      ctx.beginPath()
+      ctx.moveTo(0, 125)
+      ctx.lineTo(CANVAS_WIDTH, 125)
+      ctx.stroke()
+
+      // Middle lane border (bottom) / Bottom lane border (top)
+      ctx.beginPath()
+      ctx.moveTo(0, 225)
+      ctx.lineTo(CANVAS_WIDTH, 225)
+      ctx.stroke()
+
+      // Bottom lane border (bottom)
+      ctx.beginPath()
+      ctx.moveTo(0, 325)
+      ctx.lineTo(CANVAS_WIDTH, 325)
+      ctx.stroke()
+
+      // Draw lane dividers (dashed lines)
+      ctx.setLineDash([10, 10])
+      ctx.strokeStyle = '#999'
+      ctx.lineWidth = 1
+
+      // Top-Middle divider
+      ctx.beginPath()
+      ctx.moveTo(0, 125)
+      ctx.lineTo(CANVAS_WIDTH, 125)
+      ctx.stroke()
+
+      // Middle-Bottom divider
+      ctx.beginPath()
+      ctx.moveTo(0, 225)
+      ctx.lineTo(CANVAS_WIDTH, 225)
+      ctx.stroke()
+
+      ctx.setLineDash([])
 
       if (!gameStarted) {
         // Show start message
         ctx.fillStyle = '#535353'
         ctx.font = '20px monospace'
         ctx.textAlign = 'center'
-        ctx.fillText('Press SPACE or Click to Start', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)
+        ctx.fillText('Press SPACE to Start', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20)
+        ctx.font = '16px monospace'
+        ctx.fillText('Use UP/DOWN arrows to switch lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 10)
       }
 
       if (gameStarted && !gameOver) {
-        // Update dino physics
-        gameState.dino.velocityY += gameState.gravity
-        gameState.dino.y += gameState.dino.velocityY
-
-        // Ground collision
-        if (gameState.dino.y >= 200) {
-          gameState.dino.y = 200
-          gameState.dino.velocityY = 0
-          gameState.dino.isJumping = false
-        }
-
         // Spawn obstacles based on AI-generated beats or real-time beat detection
         if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current) {
           // Use AI-generated beats for precise obstacle spawning
@@ -497,13 +640,21 @@ function DinoGame() {
           window.aiGeneratedBeats.forEach((beatTime, index) => {
             if (!spawnedBeatsRef.current.has(index) && beatTime - currentTime <= SPAWN_AHEAD_TIME && beatTime > currentTime) {
               spawnedBeatsRef.current.add(index)
-              spawnObstacle()
+              // Spawn 1-2 obstacles per beat for increased difficulty
+              const numObstacles = Math.random() < 0.4 ? 2 : 1
+              for (let i = 0; i < numObstacles; i++) {
+                spawnObstacle(Math.floor(Math.random() * 3))
+              }
             }
           })
         } else {
           // Fallback to real-time beat detection
           if (detectBeat()) {
-            spawnObstacle()
+            // Spawn 1-2 obstacles per beat
+            const numObstacles = Math.random() < 0.3 ? 2 : 1
+            for (let i = 0; i < numObstacles; i++) {
+              spawnObstacle()
+            }
           }
         }
 
@@ -542,41 +693,31 @@ function DinoGame() {
       }
 
       // Draw dino
+      const dinoY = LANE_Y_POSITIONS[gameState.dino.lane]
       ctx.fillStyle = '#535353'
 
       // Dino body
-      ctx.fillRect(gameState.dino.x, gameState.dino.y, gameState.dino.width, gameState.dino.height)
+      ctx.fillRect(gameState.dino.x, dinoY, gameState.dino.width, gameState.dino.height)
 
       // Dino eye
       ctx.fillStyle = '#fff'
-      ctx.fillRect(gameState.dino.x + 30, gameState.dino.y + 10, 5, 5)
+      ctx.fillRect(gameState.dino.x + 30, dinoY + 10, 5, 5)
 
       // Dino legs (simple animation)
-      if (!gameState.dino.isJumping) {
-        const legOffset = frameCount % 20 < 10 ? 0 : 5
-        ctx.fillStyle = '#535353'
-        ctx.fillRect(gameState.dino.x + 10, gameState.dino.y + gameState.dino.height, 8, 10 + legOffset)
-        ctx.fillRect(gameState.dino.x + 25, gameState.dino.y + gameState.dino.height, 8, 10 - legOffset)
-      }
+      const legOffset = frameCount % 20 < 10 ? 0 : 5
+      ctx.fillStyle = '#535353'
+      ctx.fillRect(gameState.dino.x + 10, dinoY + gameState.dino.height, 8, 10 + legOffset)
+      ctx.fillRect(gameState.dino.x + 25, dinoY + gameState.dino.height, 8, 10 - legOffset)
 
       // Draw obstacles
       gameState.obstacles.forEach(obstacle => {
+        const obstacleY = LANE_Y_POSITIONS[obstacle.lane]
         ctx.fillStyle = '#535353'
-        if (obstacle.type === 'cactus') {
-          // Draw cactus
-          ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height)
-          ctx.fillRect(obstacle.x + 5, obstacle.y - 10, 5, 15)
-        } else {
-          // Draw bird
-          ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height)
-          // Wings
-          const wingY = frameCount % 20 < 10 ? obstacle.y - 5 : obstacle.y + 5
-          ctx.fillRect(obstacle.x + 5, wingY, 10, 3)
-          ctx.fillRect(obstacle.x + 20, wingY, 10, 3)
-        }
+        // Draw simple rectangle obstacle
+        ctx.fillRect(obstacle.x, obstacleY, obstacle.width, obstacle.height)
       })
 
-      // Draw jump indicators for upcoming beats
+      // Draw lane indicators for upcoming beats
       if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current && gameStarted && !gameOver) {
         const currentTime = audioRef.current.currentTime
         const INDICATOR_WINDOW = 3.0 // Show indicators for beats within 3 seconds
@@ -588,33 +729,26 @@ function DinoGame() {
             // Calculate position based on time (right to left movement)
             const indicatorX = CANVAS_WIDTH - 50 + ((INDICATOR_WINDOW - timeUntilBeat) / INDICATOR_WINDOW) * (CANVAS_WIDTH - 100)
 
-            // Calculate opacity and size based on proximity
+            // Calculate opacity based on proximity
             const proximity = 1 - (timeUntilBeat / INDICATOR_WINDOW)
             const opacity = 0.3 + (proximity * 0.7)
-            const pulseSize = 8 + Math.sin(frameCount * 0.2) * 2
 
-            // Draw indicator circle
-            ctx.fillStyle = `rgba(167, 139, 250, ${opacity})`
-            ctx.beginPath()
-            ctx.arc(indicatorX, 50, pulseSize, 0, Math.PI * 2)
-            ctx.fill()
-
-            // Draw connecting line to ground
-            ctx.strokeStyle = `rgba(167, 139, 250, ${opacity * 0.5})`
-            ctx.lineWidth = 2
+            // Draw indicator line at the beat position
+            ctx.strokeStyle = `rgba(167, 139, 250, ${opacity})`
+            ctx.lineWidth = 3
             ctx.setLineDash([5, 5])
             ctx.beginPath()
-            ctx.moveTo(indicatorX, 60)
-            ctx.lineTo(indicatorX, GROUND_Y)
+            ctx.moveTo(indicatorX, 50)
+            ctx.lineTo(indicatorX, 250)
             ctx.stroke()
             ctx.setLineDash([])
 
-            // Draw "JUMP!" text when very close (< 0.5 seconds)
+            // Draw "SWITCH!" text when very close (< 0.5 seconds)
             if (timeUntilBeat < 0.5) {
               ctx.fillStyle = `rgba(167, 139, 250, ${opacity})`
               ctx.font = 'bold 16px monospace'
               ctx.textAlign = 'center'
-              ctx.fillText('JUMP!', indicatorX, 35)
+              ctx.fillText('SWITCH!', indicatorX, 30)
             }
           }
         })
@@ -650,73 +784,66 @@ function DinoGame() {
     }
   }, [gameStarted, gameOver, highScore, showSongSelection])
 
+  // Update leaderboard when score changes
+  useEffect(() => {
+    if (score > 0 && gameStarted) {
+      setLeaderboard(generateLeaderboard(score))
+    }
+  }, [score, gameStarted])
+
   return (
     <div className="dino-game-container">
-      <h1 className="dino-game-title">Dino Runner</h1>
-
       {showSongSelection ? (
-        <div className="song-selection">
-          <h2 className="selection-title">Choose Your Background Music</h2>
-
-          <div className="youtube-section">
-            <h3 className="section-title">From YouTube</h3>
-            <div className="youtube-input-group">
-              <input
-                type="text"
-                value={youtubeUrl}
-                onChange={(e) => setYoutubeUrl(e.target.value)}
-                placeholder="Paste YouTube URL here..."
-                className="youtube-input"
-                disabled={isLoadingYoutube}
-                onKeyPress={(e) => e.key === 'Enter' && handleYoutubeLoad()}
-              />
-              <button
-                onClick={handleYoutubeLoad}
-                disabled={isLoadingYoutube || !youtubeUrl.trim()}
-                className="load-btn"
-              >
-                {isLoadingYoutube ? (loadingProgress || 'Loading...') : 'Load'}
-              </button>
-            </div>
-            {loadingProgress && (
-              <p className="loading-text">{loadingProgress}</p>
-            )}
-          </div>
-
-          <div className="divider">
-            <span>OR</span>
-          </div>
-
-          <div className="upload-section">
-            <h3 className="section-title">Upload Your Own</h3>
-            <label className="upload-btn">
-              <input
-                type="file"
-                accept="audio/*"
-                onChange={handleFileUpload}
-                style={{ display: 'none' }}
-              />
-              Choose Audio File
-            </label>
-          </div>
+        <div className="full-page-song-selection">
+          <h1 className="game-title">Dino Runner</h1>
+          <SongSelection
+            onSongSelect={(song) => {
+              setYoutubeUrl(song.youtubeUrl)
+              handleYoutubeLoad(song.youtubeUrl, `${song.title} - ${song.artist}`)
+            }}
+            isLoading={isLoadingYoutube}
+            loadingProgress={loadingProgress}
+          />
         </div>
       ) : (
-        <div className="selected-song">
-          <div className="song-info">
-            <span className="now-playing">Now Playing:</span>
-            <span className="song-name">{fileName}</span>
-          </div>
-          <button
-            onClick={() => setShowSongSelection(true)}
-            className="change-song-btn"
-          >
-            ← Change Song
-          </button>
-        </div>
-      )}
-
-      {audioFile && (
         <>
+          <div className="game-header">
+            <h1 className="dino-game-title">Dino Runner</h1>
+            <button
+              onClick={() => {
+                // Stop audio
+                if (audioRef.current) {
+                  audioRef.current.pause()
+                  audioRef.current.currentTime = 0
+                  setIsPlaying(false)
+                }
+                // Reset game state
+                setGameStarted(false)
+                setGameOver(false)
+                setScore(0)
+                setCountdown(null)
+                spawnedBeatsRef.current.clear()
+                gameStateRef.current.dino.lane = 0
+                gameStateRef.current.obstacles = []
+                gameStateRef.current.score = 0
+                gameStateRef.current.gameSpeed = 5
+                // Go back to song selection
+                setShowSongSelection(true)
+                setAudioFile(null)
+                setFileName('')
+              }}
+              className="back-to-selection-btn"
+            >
+              ← Back to Song Selection
+            </button>
+          </div>
+
+          <div className="selected-song">
+            <div className="song-info">
+              <span className="now-playing">Now Playing:</span>
+              <span className="song-name">{fileName}</span>
+            </div>
+          </div>
           <div className="player-section">
             <div className="scrubber-container">
               <input
@@ -733,32 +860,42 @@ function DinoGame() {
               </div>
             </div>
 
-            <div className="controls">
-              <button
-                onClick={handlePlay}
-                className={`control-btn ${isPlaying ? 'active' : ''}`}
-                disabled={isPlaying}
-              >
-                ▶ Play
-              </button>
-              <button
-                onClick={handlePause}
-                className={`control-btn ${!isPlaying && currentTime > 0 ? 'active' : ''}`}
-                disabled={!isPlaying}
-              >
-                ⏸ Pause
-              </button>
-              <button onClick={handleStop} className="control-btn">⏹ Stop</button>
-            </div>
           </div>
 
-          <div className="dino-game-wrapper">
+          <div className="dino-game-section">
+            {/* Leaderboard */}
+            {leaderboard.length > 0 && (
+              <div className="leaderboard">
+                <h3 className="leaderboard-title">Top 5</h3>
+                <div className="leaderboard-entries">
+                  {leaderboard.map((entry, index) => (
+                    <div
+                      key={index}
+                      className={`leaderboard-entry ${entry.isPlayer ? 'player-entry' : ''}`}
+                    >
+                      <span className="entry-rank">#{entry.rank}</span>
+                      <span className="entry-name">{entry.name}</span>
+                      <span className="entry-score">{entry.score.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="dino-game-wrapper">
             <canvas
               ref={canvasRef}
               width={CANVAS_WIDTH}
               height={CANVAS_HEIGHT}
               className="dino-canvas"
             />
+            {countdown !== null && (
+              <div className="countdown-overlay">
+                <div className="countdown-number">
+                  {countdown === 0 ? 'GO!' : countdown}
+                </div>
+              </div>
+            )}
             {gameOver && (
               <div className="game-over-overlay">
                 <button
@@ -773,9 +910,7 @@ function DinoGame() {
                     setGameOver(false)
                     setScore(0)
                     spawnedBeatsRef.current.clear()
-                    gameStateRef.current.dino.y = 200
-                    gameStateRef.current.dino.velocityY = 0
-                    gameStateRef.current.dino.isJumping = false
+                    gameStateRef.current.dino.lane = 0
                     gameStateRef.current.obstacles = []
                     gameStateRef.current.score = 0
                     gameStateRef.current.gameSpeed = 5
@@ -787,8 +922,9 @@ function DinoGame() {
               </div>
             )}
           </div>
+          </div>
           <div className="dino-instructions">
-            <p>Press <strong>SPACE</strong> or <strong>Click</strong> to {gameOver ? 'restart' : 'jump'}</p>
+            <p>Press <strong>UP/DOWN</strong> arrows to {gameOver ? 'restart and ' : ''}switch lanes • Press <strong>SPACE</strong> to {gameOver ? 'restart' : 'start'}</p>
           </div>
 
           <audio

@@ -1,0 +1,189 @@
+import express from 'express'
+import play from 'play-dl'
+
+const router = express.Router()
+
+/**
+ * GET /info
+ * Get video information from YouTube URL using play-dl
+ */
+router.get('/info', async (req, res) => {
+  try {
+    const { url } = req.query
+
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter is required' })
+    }
+
+    // Validate YouTube URL
+    if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
+      return res.status(400).json({ error: 'Invalid YouTube URL' })
+    }
+
+    console.log('Fetching video info for:', url)
+
+    // Use play-dl to get video info
+    const info = await play.video_info(url)
+
+    const videoDetails = info.video_details
+
+    const videoInfo = {
+      title: videoDetails.title,
+      duration: videoDetails.durationInSec,
+      thumbnail: videoDetails.thumbnails[0]?.url || '',
+      uploader: videoDetails.channel?.name || 'Unknown',
+      view_count: videoDetails.views,
+      url: videoDetails.url
+    }
+
+    console.log('Video info fetched:', videoInfo.title, `(${videoInfo.duration}s)`)
+    res.json(videoInfo)
+  } catch (error) {
+    console.error('Error fetching video info:', error)
+    res.status(500).json({
+      error: 'Failed to fetch video information',
+      message: error.message,
+      details: error.toString()
+    })
+  }
+})
+
+/**
+ * GET /audio
+ * Stream audio from YouTube URL using play-dl
+ */
+router.get('/audio', async (req, res) => {
+  try {
+    const { url } = req.query
+
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter is required' })
+    }
+
+    // Validate YouTube URL
+    if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
+      return res.status(400).json({ error: 'Invalid YouTube URL' })
+    }
+
+    console.log('Streaming audio for:', url)
+
+    // Get stream from play-dl
+    const stream = await play.stream(url)
+
+    // Set response headers
+    res.setHeader('Content-Type', 'audio/mpeg')
+    res.setHeader('Accept-Ranges', 'bytes')
+    res.setHeader('Access-Control-Allow-Origin', '*')
+
+    // Pipe the audio stream to response
+    stream.stream.pipe(res)
+
+    stream.stream.on('error', (error) => {
+      console.error('Stream error:', error)
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Failed to stream audio',
+          message: error.message,
+        })
+      }
+    })
+
+    res.on('close', () => {
+      stream.stream.destroy()
+    })
+
+  } catch (error) {
+    console.error('Error streaming audio:', error)
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Failed to stream audio',
+        message: error.message,
+      })
+    }
+  }
+})
+
+/**
+ * GET /generate-notes
+ * Generate rhythm game notes based on difficulty
+ */
+router.get('/generate-notes', async (req, res) => {
+  try {
+    const { url, difficulty = 'medium' } = req.query
+
+    if (!url) {
+      return res.status(400).json({ error: 'URL parameter is required' })
+    }
+
+    // Validate YouTube URL
+    if (!url.includes('youtube.com') && !url.includes('youtu.be')) {
+      return res.status(400).json({ error: 'Invalid YouTube URL' })
+    }
+
+    // Validate difficulty
+    const validDifficulties = ['easy', 'medium', 'hard']
+    if (!validDifficulties.includes(difficulty)) {
+      return res.status(400).json({
+        error: 'Invalid difficulty. Must be: easy, medium, or hard',
+      })
+    }
+
+    console.log('Generating notes for:', url, 'difficulty:', difficulty)
+
+    // Get video duration
+    const info = await play.video_info(url)
+    const duration = info.video_details.durationInSec
+
+    // Generate notes based on difficulty
+    const generateNotes = (difficulty, duration) => {
+      const notes = []
+      const lanes = 2 // For dino game (top/bottom lanes)
+
+      let noteInterval
+      switch (difficulty) {
+        case 'easy':
+          noteInterval = 2.0 // 1 note every 2 seconds
+          break
+        case 'hard':
+          noteInterval = 0.5 // 2 notes per second
+          break
+        default: // medium
+          noteInterval = 1.0 // 1 note per second
+      }
+
+      for (let timestamp = 2.0; timestamp < duration; timestamp += noteInterval) {
+        // Add some randomness to make it more interesting
+        const actualTime = timestamp + (Math.random() * 0.2 - 0.1)
+
+        notes.push({
+          timestamp: parseFloat(actualTime.toFixed(2)),
+          lane: Math.floor(Math.random() * lanes)
+        })
+      }
+
+      return notes
+    }
+
+    const notes = generateNotes(difficulty, duration)
+
+    res.json({
+      success: true,
+      notes: notes,
+      count: notes.length,
+      duration: duration
+    })
+
+  } catch (error) {
+    console.error('Error generating notes:', error)
+    if (!res.headersSent) {
+      res.status(500).json({
+        error: 'Failed to generate notes',
+        message: error.message,
+      })
+    }
+  }
+})
+
+console.log('✓ YouTube routes loaded with play-dl (real YouTube data fetching)')
+
+export default router

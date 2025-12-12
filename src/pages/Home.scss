@@ -1,0 +1,42 @@
+@import '../styles/theme';
+
+.home-container {
+  min-height: 100vh;
+  padding: 40px 0;
+}
+
+.home-hero {
+  text-align: center;
+  padding: 40px 20px 30px;
+  background: $gradient-hero;
+}
+
+.hero-title {
+  font-size: 2.5rem;
+  font-weight: 900;
+  @include gradient-text($gradient-primary);
+  margin-bottom: 12px;
+  filter: drop-shadow(0 0 30px $gray-600);
+}
+
+.hero-subtitle {
+  font-size: 1.1rem;
+  color: $white;
+  font-weight: 500;
+}
+
+.home-content {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+@media (max-width: 768px) {
+  .hero-title {
+    font-size: 2rem;
+  }
+
+  .hero-subtitle {
+    font-size: 1rem;
+  }
+}

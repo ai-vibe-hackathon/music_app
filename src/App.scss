@@ -1,0 +1,141 @@
+@use './styles/theme' as *;
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.navbar {
+  background: $gradient-green-dark;
+  backdrop-filter: blur(20px);
+  border-bottom: 2px solid $green-accent;
+  box-shadow: 0 4px 24px rgba(13, 74, 58, 0.5);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.nav-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nav-logo {
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, $accent-light 0%, $white 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  margin: 0;
+
+  &:hover {
+    filter: drop-shadow(0 0 30px $accent-light);
+    transform: scale(1.02);
+  }
+}
+
+.nav-links {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.coins-display-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, rgba(255, 193, 7, 0.2) 0%, rgba(255, 193, 7, 0.1) 100%);
+  border-radius: 50px;
+  border: 1px solid rgba(255, 193, 7, 0.3);
+  margin-left: 8px;
+}
+
+.coins-display-nav .coins-icon {
+  font-size: 1.2rem;
+  filter: drop-shadow(0 2px 4px rgba(255, 193, 7, 0.3));
+}
+
+.coins-display-nav .coins-amount {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #F57C00;
+  font-variant-numeric: tabular-nums;
+}
+
+.nav-link {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 50px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: transparent;
+  color: $accent-light;
+  border: 1px solid transparent;
+
+  &:hover {
+    background: rgba(59, 139, 118, 0.2);
+    border: 1px solid $green-soft;
+  }
+
+  &.active {
+    background: $green-accent;
+    color: $white;
+    border-color: $green-accent;
+  }
+
+  &.logout-btn {
+    margin-left: 8px;
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #FCA5A5;
+
+    &:hover {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: #EF4444;
+    }
+  }
+}
+
+.loading-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+
+  .loading-spinner {
+    font-size: 3rem;
+    animation: spin 2s linear infinite;
+  }
+
+  p {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: $white;
+  }
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.main-content {
+  flex: 1;
+}

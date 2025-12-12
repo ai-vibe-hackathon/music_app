@@ -1,0 +1,102 @@
+// Opheleon Color Palette - Sleek Black Theme
+$white: #FFFFFFff;             // Pure white for text on dark backgrounds
+$gray-100: #F3F4F6ff;          // Very light gray
+$gray-200: #E5E7EBff;          // Light gray
+$gray-300: #D1D5DBff;          // Medium light gray
+$gray-400: #9CA3AFff;          // Medium gray
+$gray-500: #6B7280ff;          // Gray
+$gray-600: #4B5563ff;          // Dark gray
+$gray-700: #374151ff;          // Darker gray
+$gray-800: #1F2937ff;          // Very dark gray
+$gray-900: #111827ff;          // Almost black
+$black: #000000ff;             // Pure black
+
+// Accent colors (keeping green as accent)
+$accent-green: #10B981ff;      // Vibrant emerald green for accents
+$accent-light: #6EE7B7ff;      // Light green accent
+
+// Dark muted sleek green for nav and login
+$green-dark: #0D4A3Aff;        // Deep dark forest green
+$green-muted: #1A5C4Dff;       // Muted dark green
+$green-accent: #2D7A68ff;      // Sleek green accent
+$green-soft: #3B8B76ff;        // Soft green highlight
+
+// Semantic color assignments
+$color-primary: $gray-100;         // 1. primary
+$color-secondary: $gray-400;       // 2. secondary
+$color-background: $black;         // 3. background (sleek black)
+$color-surface: $gray-900;         // 4. surface
+$color-error: #EF4444ff;           // 5. error (red)
+
+// Additional semantic colors
+$color-text: $white;               // Default text color (white on black)
+$color-text-dark: $gray-900;       // For text on light backgrounds
+$color-text-light: $white;         // For text on dark backgrounds
+$color-accent: $accent-green;
+
+// Gradients
+$gradient-primary: linear-gradient(135deg, $gray-900 0%, $black 100%);
+$gradient-accent: linear-gradient(135deg, $accent-green 0%, $accent-light 100%);
+$gradient-button: linear-gradient(135deg, $gray-800 0%, $gray-700 100%);
+$gradient-hero: linear-gradient(180deg, $black 0%, $gray-900 100%);
+$gradient-background: linear-gradient(135deg, $black 0%, $gray-900 50%, $black 100%);
+$gradient-green-dark: linear-gradient(135deg, $green-dark 0%, $green-muted 100%);
+$gradient-green-sleek: linear-gradient(135deg, $green-muted 0%, $green-accent 100%);
+
+// Common mixins
+@mixin glass-card($border-color: $gray-700) {
+  background: rgba(17, 24, 39, 0.8);  // Dark glass effect
+  backdrop-filter: blur(20px);
+  border: 2px solid $border-color;
+  border-radius: 16px;
+  transition: all 0.3s ease;
+}
+
+@mixin hover-lift {
+  &:hover {
+    transform: translateY(-8px);
+  }
+}
+
+@mixin gradient-text($gradient) {
+  background: $gradient;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+@mixin button-primary {
+  padding: 12px 32px;
+  border: 2px solid $accent-green;
+  border-radius: 50px;
+  background: $accent-green;
+  color: $white;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &:hover {
+    transform: scale(1.05);
+    background: $accent-light;
+    border-color: $accent-light;
+    box-shadow: 0 4px 16px transparentize($accent-green, 0.4);
+  }
+}
+
+@mixin button-secondary {
+  padding: 12px 32px;
+  border: 2px solid $gray-600;
+  border-radius: 50px;
+  background: transparent;
+  color: $white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &:hover {
+    background: $gray-800;
+    border-color: $gray-400;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px transparentize($gray-600, 0.5);
+  }
+}

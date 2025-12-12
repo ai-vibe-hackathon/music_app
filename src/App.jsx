@@ -1,13 +1,28 @@
 import { useState, useEffect } from 'react'
-import './App.css'
+import './App.scss'
 import Home from './pages/Home'
 import Games from './pages/Games'
+import Playlists from './pages/Playlists'
+import Playlist from './pages/Playlist'
+import Profile from './pages/Profile'
+import Login from './pages/Login'
 import RhythmGame from './components/RhythmGame'
 import DinoGame from './components/DinoGame'
+import { CoinsProvider, useCoins } from './contexts/CoinsContext'
+import { FavoritesProvider } from './contexts/FavoritesContext'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
 
-function App() {
+function AppContent() {
+  const { isAuthenticated, isLoading, logout, user } = useAuth()
   const [currentPath, setCurrentPath] = useState(window.location.pathname)
   const [currentGame, setCurrentGame] = useState(null)
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated && currentPath !== '/login') {
+      navigate('/login')
+    }
+  }, [isAuthenticated, isLoading, currentPath])
 
   useEffect(() => {
     const handlePopState = () => {
@@ -47,7 +62,36 @@ function App() {
     navigate('/games')
   }
 
+  const handlePlaylistsClick = () => {
+    setCurrentGame(null)
+    navigate('/playlists')
+  }
+
+  const handleProfileClick = () => {
+    setCurrentGame(null)
+    navigate('/profile')
+  }
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
+
   const renderContent = () => {
+    // Show loading screen while checking authentication
+    if (isLoading) {
+      return (
+        <div className="loading-screen">
+          <div className="loading-spinner">🎵</div>
+          <p>Loading...</p>
+        </div>
+      )
+    }
+
+    // Show login page if not authenticated
+    if (!isAuthenticated) {
+      return <Login />
+    }
     if (currentPath.startsWith('/game/rhythm-game') || currentGame === 'rhythm-game') {
       return <RhythmGame />
     }
@@ -56,8 +100,21 @@ function App() {
       return <DinoGame />
     }
 
+    if (currentPath.startsWith('/playlist/')) {
+      const playlistId = currentPath.split('/playlist/')[1]
+      return <Playlist playlistId={playlistId} />
+    }
+
     if (currentPath === '/games') {
       return <Games onGameSelect={handleGameSelect} />
+    }
+
+    if (currentPath === '/playlists') {
+      return <Playlists />
+    }
+
+    if (currentPath === '/profile') {
+      return <Profile />
     }
 
     // Default to home
@@ -67,6 +124,20 @@ function App() {
   const isGamePage = currentPath.startsWith('/game/')
   const isHomePage = currentPath === '/' || currentPath === ''
   const isGamesPage = currentPath === '/games'
+  const isPlaylistsPage = currentPath === '/playlists'
+  const isPlaylistPage = currentPath.startsWith('/playlist/')
+  const isProfilePage = currentPath === '/profile'
+
+  // Don't show navbar on login page
+  if (!isAuthenticated) {
+    return (
+      <div className="app">
+        <main className="main-content">
+          {renderContent()}
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -81,7 +152,12 @@ function App() {
                 ← Back to Games
               </button>
             )}
-            {!isGamePage && (
+            {isPlaylistPage && (
+              <button onClick={handlePlaylistsClick} className="nav-link">
+                ← Back to Playlists
+              </button>
+            )}
+            {!isGamePage && !isPlaylistPage && (
               <>
                 <button
                   onClick={handleHomeClick}
@@ -90,10 +166,29 @@ function App() {
                   Home
                 </button>
                 <button
+                  onClick={handlePlaylistsClick}
+                  className={`nav-link ${isPlaylistsPage ? 'active' : ''}`}
+                >
+                  Playlists
+                </button>
+                <button
                   onClick={handleGamesClick}
                   className={`nav-link ${isGamesPage ? 'active' : ''}`}
                 >
                   Games
+                </button>
+                <button
+                  onClick={handleProfileClick}
+                  className={`nav-link ${isProfilePage ? 'active' : ''}`}
+                >
+                  Profile
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="nav-link logout-btn"
+                  title={`Logout (${user?.username})`}
+                >
+                  Logout
                 </button>
               </>
             )}
@@ -105,6 +200,18 @@ function App() {
         {renderContent()}
       </main>
     </div>
+  )
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <CoinsProvider>
+        <FavoritesProvider>
+          <AppContent />
+        </FavoritesProvider>
+      </CoinsProvider>
+    </AuthProvider>
   )
 }
 

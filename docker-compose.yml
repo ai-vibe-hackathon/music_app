@@ -1,29 +1,153 @@
+version: '3.8'
+
 services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: opheleon_postgres
+    environment:
+      POSTGRES_DB: opheleon
+      POSTGRES_USER: opheleon_user
+      POSTGRES_PASSWORD: opheleon_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    networks:
+      - opheleon-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opheleon_user -d opheleon"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: opheleon_redis
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - opheleon-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Backend Server
   backend:
     build:
       context: ./server
-      dockerfile: Dockerfile
-    container_name: opheleon-backend
+      dockerfile: Dockerfile.dev
+    container_name: opheleon_backend
     ports:
       - "3002:3002"
-    restart: unless-stopped
+    environment:
+      # Server
+      - PORT=3002
+      - NODE_ENV=development
+
+      # Database (use container names for Docker network)
+      - DATABASE_URL=postgresql://opheleon_user:opheleon_password@postgres:5432/opheleon
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=opheleon
+      - DB_USER=opheleon_user
+      - DB_PASSWORD=opheleon_password
+
+      # Redis (use container name for Docker network)
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+
+      # CORS
+      - CORS_ORIGIN=http://localhost:5173,http://localhost:3001,http://frontend:80
+
+      # Features
+      - ENABLE_YOUTUBE_DOWNLOAD=true
+      - ENABLE_AUDIO_UPLOAD=true
+      - ENABLE_BEAT_DETECTION=true
+      - ENABLE_LEADERBOARD=true
+      - ENABLE_REDIS_CACHE=true
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - opheleon-network
+    restart: unless-stopped
 
+  # Frontend Application
   frontend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: opheleon-frontend
+    container_name: opheleon_frontend
     ports:
       - "3001:80"
-    restart: unless-stopped
+    environment:
+      - VITE_BACKEND_URL=http://localhost:3002
     depends_on:
       - backend
     networks:
       - opheleon-network
+    restart: unless-stopped
+
+  # pgAdmin - PostgreSQL Management UI
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: opheleon_pgadmin
     environment:
-      - VITE_BACKEND_URL=http://backend:3002
+      PGADMIN_DEFAULT_EMAIL: admin@opheleon.local
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - opheleon-network
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # Redis Commander - Redis Management UI
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: opheleon_redis_commander
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports:
+      - "8081:8081"
+    networks:
+      - opheleon-network
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  pgadmin_data:
+    driver: local
 
 networks:
   opheleon-network:

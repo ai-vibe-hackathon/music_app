@@ -1,4 +1,41 @@
 services:
+  database:
+    image: postgres:16-alpine
+    container_name: opheleon-database-dev
+    ports:
+      - "5433:5432"
+    restart: unless-stopped
+    networks:
+      - opheleon-network
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=opheleon
+      - POSTGRES_PASSWORD=opheleon_dev_password
+      - POSTGRES_DB=opheleon_dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opheleon"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: opheleon-redis-dev
+    ports:
+      - "6380:6379"
+    restart: unless-stopped
+    networks:
+      - opheleon-network
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./server
@@ -7,6 +44,11 @@ services:
     ports:
       - "3002:3002"
     restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - opheleon-network
     volumes:
@@ -16,6 +58,8 @@ services:
       - /app/node_modules
     environment:
       - NODE_ENV=development
+      - DATABASE_URL=postgresql://opheleon:opheleon_dev_password@database:5432/opheleon_dev
+      - REDIS_URL=redis://redis:6379
 
   frontend:
     build:
@@ -41,3 +85,9 @@ services:
 networks:
   opheleon-network:
     driver: bridge
+
+volumes:
+  postgres-data:
+    driver: local
+  redis-data:
+    driver: local

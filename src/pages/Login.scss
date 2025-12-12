@@ -1,0 +1,219 @@
+@use '../styles/theme' as *;
+
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 500px;
+  background: linear-gradient(135deg, rgba(13, 74, 58, 0.95) 0%, rgba(26, 92, 77, 0.95) 100%);
+  backdrop-filter: blur(30px);
+  border-radius: 24px;
+  padding: 48px 40px;
+  border: 2px solid $green-accent;
+  box-shadow:
+    0 20px 60px rgba(13, 74, 58, 0.6),
+    0 0 100px rgba(16, 185, 129, 0.1);
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.login-title {
+  font-size: 3rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, $accent-light 0%, $white 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+  filter: drop-shadow(0 2px 8px rgba(16, 185, 129, 0.3));
+}
+
+.login-subtitle {
+  font-size: 1.1rem;
+  color: $white;
+  font-weight: 600;
+}
+
+.login-form {
+  margin-bottom: 32px;
+}
+
+.form-group {
+  margin-bottom: 24px;
+}
+
+.form-label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: $white;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.form-input {
+  width: 100%;
+  padding: 14px 20px;
+  font-size: 1rem;
+  border: 2px solid rgba(59, 139, 118, 0.4);
+  border-radius: 12px;
+  background: rgba(13, 74, 58, 0.4);
+  color: $white;
+  outline: none;
+  transition: all 0.3s ease;
+  font-weight: 500;
+
+  &:focus {
+    border-color: $accent-light;
+    background: rgba(13, 74, 58, 0.6);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.2);
+  }
+
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.error-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  color: #dc2626;
+  font-size: 0.9rem;
+  margin-bottom: 20px;
+  font-weight: 500;
+}
+
+.error-icon {
+  font-size: 1.2rem;
+}
+
+.login-button {
+  width: 100%;
+  padding: 16px 32px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(135deg, $accent-green 0%, $accent-light 100%);
+  color: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4);
+    filter: brightness(1.1);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.quick-login-section {
+  margin-bottom: 24px;
+  padding-top: 32px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.quick-login-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $white;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.quick-login-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-login-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid rgba(59, 139, 118, 0.3);
+  border-radius: 10px;
+  background: rgba(13, 74, 58, 0.3);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  &:hover {
+    background: rgba(45, 122, 104, 0.4);
+    border-color: $green-soft;
+    transform: translateX(4px);
+  }
+}
+
+.quick-login-username {
+  font-weight: 700;
+  color: $accent-light;
+  font-size: 0.95rem;
+}
+
+.quick-login-label {
+  font-size: 0.85rem;
+  color: $white;
+  font-weight: 500;
+}
+
+.login-footer {
+  text-align: center;
+  padding-top: 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.login-hint {
+  font-size: 0.85rem;
+  color: $white;
+  line-height: 1.5;
+}
+
+// Responsive
+@media (max-width: 600px) {
+  .login-box {
+    padding: 32px 24px;
+  }
+
+  .login-title {
+    font-size: 2.5rem;
+  }
+
+  .quick-login-btn {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
