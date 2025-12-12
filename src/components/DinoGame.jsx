@@ -31,6 +31,7 @@ function DinoGame() {
     high: [],
     lastBeatTime: 0
   })
+  const spawnedBeatsRef = useRef(new Set()) // Track which AI beats have spawned obstacles
   const gameStateRef = useRef({
     dino: {
       x: 50,
@@ -129,7 +130,33 @@ function DinoGame() {
       }
 
       const info = await infoResponse.json()
-      setLoadingProgress(`Loading: ${info.title}...`)
+      setLoadingProgress(`Analyzing: ${info.title}...`)
+      setDuration(info.duration)
+
+      // Generate beat timestamps using Madmom for obstacle spawning
+      const notesController = new AbortController()
+      const notesTimeoutId = setTimeout(() => notesController.abort(), 120000)
+
+      const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(youtubeUrl)}&difficulty=medium`, {
+        signal: notesController.signal
+      })
+      clearTimeout(notesTimeoutId)
+
+      let generatedBeats = []
+      if (notesResponse.ok) {
+        const notesData = await notesResponse.json()
+        if (notesData.success) {
+          // Extract unique timestamps for obstacle spawning (don't care about lanes)
+          const timestamps = [...new Set(notesData.notes.map(n => n.timestamp))].sort((a, b) => a - b)
+          generatedBeats = timestamps
+          console.log(`Loaded ${generatedBeats.length} AI-generated beat timestamps for obstacles`)
+          setLoadingProgress(`Loading audio: ${info.title}...`)
+        } else {
+          console.warn('Beat generation failed, will use real-time detection')
+        }
+      } else {
+        console.warn('Beat generation endpoint failed, will use real-time detection')
+      }
 
       if (audioRef.current) {
         audioRef.current.pause()
@@ -142,6 +169,13 @@ function DinoGame() {
       setYoutubeUrl('')
       setShowSongSelection(false)
       setLoadingProgress('')
+
+      // Store AI-generated beats for obstacle spawning
+      if (generatedBeats.length > 0) {
+        window.aiGeneratedBeats = generatedBeats
+      } else {
+        window.aiGeneratedBeats = null
+      }
 
     } catch (error) {
       console.error('YouTube load failed:', error)
@@ -159,6 +193,12 @@ function DinoGame() {
     if (audioRef.current) {
       audioRef.current.play()
       setIsPlaying(true)
+
+      // Start the game automatically when audio plays
+      if (!gameStarted && !gameOver) {
+        setGameStarted(true)
+      }
+
       if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
         audioContextRef.current.resume()
       }
@@ -169,6 +209,8 @@ function DinoGame() {
     if (audioRef.current) {
       audioRef.current.pause()
       setIsPlaying(false)
+      // Optionally pause the game too
+      setGameStarted(false)
     }
   }
 
@@ -180,6 +222,9 @@ function DinoGame() {
       setGameStarted(false)
       setGameOver(false)
       setScore(0)
+
+      // Reset spawned beats tracking
+      spawnedBeatsRef.current.clear()
     }
   }
 
@@ -275,6 +320,14 @@ function DinoGame() {
       gameState.gameSpeed = 5
       setScore(0)
       setGameOver(false)
+      spawnedBeatsRef.current.clear() // Reset AI beat tracking
+
+      // Reset audio to beginning and start playing
+      if (audioRef.current) {
+        audioRef.current.currentTime = 0
+        audioRef.current.play()
+        setIsPlaying(true)
+      }
     }
 
     const jump = () => {
@@ -312,15 +365,12 @@ function DinoGame() {
     }
 
     const spawnObstacle = () => {
-      const types = ['cactus', 'bird']
-      const type = types[Math.floor(Math.random() * types.length)]
-
       gameState.obstacles.push({
         x: CANVAS_WIDTH,
-        y: type === 'bird' ? GROUND_Y - 80 : GROUND_Y - 30,
-        width: type === 'bird' ? 35 : 20,
-        height: type === 'bird' ? 25 : 30,
-        type
+        y: GROUND_Y - 30,
+        width: 20,
+        height: 30,
+        type: 'cactus'
       })
     }
 
@@ -438,9 +488,23 @@ function DinoGame() {
           gameState.dino.isJumping = false
         }
 
-        // Spawn obstacles based on beat detection
-        if (detectBeat()) {
-          spawnObstacle()
+        // Spawn obstacles based on AI-generated beats or real-time beat detection
+        if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current) {
+          // Use AI-generated beats for precise obstacle spawning
+          const currentTime = audioRef.current.currentTime
+          const SPAWN_AHEAD_TIME = 2.5 // Spawn obstacles 2.5 seconds before they should hit
+
+          window.aiGeneratedBeats.forEach((beatTime, index) => {
+            if (!spawnedBeatsRef.current.has(index) && beatTime - currentTime <= SPAWN_AHEAD_TIME && beatTime > currentTime) {
+              spawnedBeatsRef.current.add(index)
+              spawnObstacle()
+            }
+          })
+        } else {
+          // Fallback to real-time beat detection
+          if (detectBeat()) {
+            spawnObstacle()
+          }
         }
 
         // Update obstacles
@@ -455,6 +519,11 @@ function DinoGame() {
           // Check collision
           if (checkCollision(gameState.dino, obstacle)) {
             setGameOver(true)
+            // Stop the audio when player dies
+            if (audioRef.current) {
+              audioRef.current.pause()
+              setIsPlaying(false)
+            }
             if (gameState.score > highScore) {
               setHighScore(gameState.score)
               localStorage.setItem('dinoHighScore', gameState.score.toString())
@@ -507,6 +576,50 @@ function DinoGame() {
         }
       })
 
+      // Draw jump indicators for upcoming beats
+      if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current && gameStarted && !gameOver) {
+        const currentTime = audioRef.current.currentTime
+        const INDICATOR_WINDOW = 3.0 // Show indicators for beats within 3 seconds
+
+        window.aiGeneratedBeats.forEach((beatTime) => {
+          const timeUntilBeat = beatTime - currentTime
+
+          if (timeUntilBeat > 0 && timeUntilBeat <= INDICATOR_WINDOW) {
+            // Calculate position based on time (right to left movement)
+            const indicatorX = CANVAS_WIDTH - 50 + ((INDICATOR_WINDOW - timeUntilBeat) / INDICATOR_WINDOW) * (CANVAS_WIDTH - 100)
+
+            // Calculate opacity and size based on proximity
+            const proximity = 1 - (timeUntilBeat / INDICATOR_WINDOW)
+            const opacity = 0.3 + (proximity * 0.7)
+            const pulseSize = 8 + Math.sin(frameCount * 0.2) * 2
+
+            // Draw indicator circle
+            ctx.fillStyle = `rgba(167, 139, 250, ${opacity})`
+            ctx.beginPath()
+            ctx.arc(indicatorX, 50, pulseSize, 0, Math.PI * 2)
+            ctx.fill()
+
+            // Draw connecting line to ground
+            ctx.strokeStyle = `rgba(167, 139, 250, ${opacity * 0.5})`
+            ctx.lineWidth = 2
+            ctx.setLineDash([5, 5])
+            ctx.beginPath()
+            ctx.moveTo(indicatorX, 60)
+            ctx.lineTo(indicatorX, GROUND_Y)
+            ctx.stroke()
+            ctx.setLineDash([])
+
+            // Draw "JUMP!" text when very close (< 0.5 seconds)
+            if (timeUntilBeat < 0.5) {
+              ctx.fillStyle = `rgba(167, 139, 250, ${opacity})`
+              ctx.font = 'bold 16px monospace'
+              ctx.textAlign = 'center'
+              ctx.fillText('JUMP!', indicatorX, 35)
+            }
+          }
+        })
+      }
+
       // Draw score
       ctx.fillStyle = '#535353'
       ctx.font = '20px monospace'
@@ -555,13 +668,14 @@ function DinoGame() {
                 placeholder="Paste YouTube URL here..."
                 className="youtube-input"
                 disabled={isLoadingYoutube}
+                onKeyPress={(e) => e.key === 'Enter' && handleYoutubeLoad()}
               />
               <button
                 onClick={handleYoutubeLoad}
                 disabled={isLoadingYoutube || !youtubeUrl.trim()}
                 className="load-btn"
               >
-                {isLoadingYoutube ? 'Loading...' : 'Load'}
+                {isLoadingYoutube ? (loadingProgress || 'Loading...') : 'Load'}
               </button>
             </div>
             {loadingProgress && (
@@ -585,81 +699,58 @@ function DinoGame() {
               Choose Audio File
             </label>
           </div>
-
-          <div className="divider">
-            <span>OR</span>
-          </div>
-
-          <div className="samples-section">
-            <h3 className="section-title">Sample Tracks</h3>
-            <div className="samples-grid">
-              {SAMPLE_TRACKS.map((track) => (
-                <button
-                  key={track.id}
-                  onClick={() => handleSampleSelect(track)}
-                  className="sample-card"
-                >
-                  <div className="sample-icon">🎵</div>
-                  <div className="sample-info">
-                    <div className="sample-title">{track.title}</div>
-                    <div className="sample-artist">{track.artist}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       ) : (
-        <>
-          <div className="selected-song">
-            <div className="song-info">
-              <span className="now-playing">Now Playing:</span>
-              <span className="song-name">{fileName}</span>
-            </div>
-            <button
-              onClick={() => setShowSongSelection(true)}
-              className="change-song-btn"
-            >
-              ← Change Song
-            </button>
+        <div className="selected-song">
+          <div className="song-info">
+            <span className="now-playing">Now Playing:</span>
+            <span className="song-name">{fileName}</span>
           </div>
+          <button
+            onClick={() => setShowSongSelection(true)}
+            className="change-song-btn"
+          >
+            ← Change Song
+          </button>
+        </div>
+      )}
 
-          {audioFile && (
-            <div className="player-section">
-              <div className="scrubber-container">
-                <input
-                  type="range"
-                  min="0"
-                  max={duration || 0}
-                  value={currentTime}
-                  onChange={handleScrub}
-                  className="scrubber"
-                />
-                <div className="time-display">
-                  <span>{formatTime(currentTime)}</span>
-                  <span>{formatTime(duration)}</span>
-                </div>
-              </div>
-
-              <div className="controls">
-                <button
-                  onClick={handlePlay}
-                  className={`control-btn ${isPlaying ? 'active' : ''}`}
-                  disabled={isPlaying}
-                >
-                  ▶ Play
-                </button>
-                <button
-                  onClick={handlePause}
-                  className={`control-btn ${!isPlaying && currentTime > 0 ? 'active' : ''}`}
-                  disabled={!isPlaying}
-                >
-                  ⏸ Pause
-                </button>
-                <button onClick={handleStop} className="control-btn">⏹ Stop</button>
+      {audioFile && (
+        <>
+          <div className="player-section">
+            <div className="scrubber-container">
+              <input
+                type="range"
+                min="0"
+                max={duration || 0}
+                value={currentTime}
+                onChange={handleScrub}
+                className="scrubber"
+              />
+              <div className="time-display">
+                <span>{formatTime(currentTime)}</span>
+                <span>{formatTime(duration)}</span>
               </div>
             </div>
-          )}
+
+            <div className="controls">
+              <button
+                onClick={handlePlay}
+                className={`control-btn ${isPlaying ? 'active' : ''}`}
+                disabled={isPlaying}
+              >
+                ▶ Play
+              </button>
+              <button
+                onClick={handlePause}
+                className={`control-btn ${!isPlaying && currentTime > 0 ? 'active' : ''}`}
+                disabled={!isPlaying}
+              >
+                ⏸ Pause
+              </button>
+              <button onClick={handleStop} className="control-btn">⏹ Stop</button>
+            </div>
+          </div>
 
           <div className="dino-game-wrapper">
             <canvas
@@ -668,23 +759,49 @@ function DinoGame() {
               height={CANVAS_HEIGHT}
               className="dino-canvas"
             />
+            {gameOver && (
+              <div className="game-over-overlay">
+                <button
+                  onClick={() => {
+                    setGameStarted(true)
+                    // Trigger reset through a custom event or direct call
+                    if (audioRef.current) {
+                      audioRef.current.currentTime = 0
+                      audioRef.current.play()
+                      setIsPlaying(true)
+                    }
+                    setGameOver(false)
+                    setScore(0)
+                    spawnedBeatsRef.current.clear()
+                    gameStateRef.current.dino.y = 200
+                    gameStateRef.current.dino.velocityY = 0
+                    gameStateRef.current.dino.isJumping = false
+                    gameStateRef.current.obstacles = []
+                    gameStateRef.current.score = 0
+                    gameStateRef.current.gameSpeed = 5
+                  }}
+                  className="reset-btn"
+                >
+                  🔄 Restart Game
+                </button>
+              </div>
+            )}
           </div>
           <div className="dino-instructions">
-            <p>Press <strong>SPACE</strong> or <strong>Click</strong> to jump</p>
+            <p>Press <strong>SPACE</strong> or <strong>Click</strong> to {gameOver ? 'restart' : 'jump'}</p>
           </div>
-        </>
-      )}
 
-      {audioFile && (
-        <audio
-          ref={audioRef}
-          src={audioFile}
-          loop
-          onError={(e) => {
-            console.error('Audio playback error:', e)
-            alert('Failed to play audio file')
-          }}
-        />
+          <audio
+            ref={audioRef}
+            src={audioFile}
+            crossOrigin="anonymous"
+            loop
+            onError={(e) => {
+              console.error('Audio playback error:', e)
+              alert('Failed to play audio file')
+            }}
+          />
+        </>
       )}
     </div>
   )

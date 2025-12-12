@@ -11,12 +11,28 @@ const PORT = 3002
 
 // Enable CORS for your frontend (both localhost and Docker network)
 app.use(cors({
-  origin: [
-    'http://localhost:5173',
-    'http://localhost:3001',
-    'http://frontend',
-    'http://frontend:80'
-  ],
+  origin: function(origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl)
+    if (!origin) return callback(null, true)
+
+    const allowedOrigins = [
+      'http://localhost:5173',
+      'http://localhost:3001',
+      'http://frontend',
+      'http://frontend:80'
+    ]
+
+    // Allow all Vercel preview and production deployments
+    if (origin.endsWith('.vercel.app')) {
+      return callback(null, true)
+    }
+
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true)
+    } else {
+      callback(new Error('Not allowed by CORS'))
+    }
+  },
   credentials: true
 }))
 

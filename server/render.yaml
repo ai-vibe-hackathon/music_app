@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: opheleon-backend
+    env: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: oregon
+    plan: free
+    envVars:
+      - key: PORT
+        value: 3002
+    healthCheckPath: /
