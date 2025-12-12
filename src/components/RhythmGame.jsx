@@ -171,7 +171,8 @@ function RhythmGame() {
   const LANE_WIDTH = GAME_WIDTH / 3
   const HIT_LINE_Y = GAME_HEIGHT - 60
   const NOTE_HEIGHT = 15
-  const NOTE_SPEED = 2
+  const FALL_TIME = 3 // seconds it takes for note to fall from top to hit line
+  const NOTE_SPEED = (HIT_LINE_Y / (FALL_TIME * 60)) // Calculate speed to match fall time (assuming 60fps)
   const HIT_THRESHOLD = 25
 
   // Create hit effect particles
@@ -561,7 +562,6 @@ function RhythmGame() {
       const currentTime = audio.currentTime
 
       // Spawn notes that should appear now (accounting for fall time)
-      const FALL_TIME = 3 // seconds it takes for note to fall
       const spawnTime = currentTime + FALL_TIME
 
       window.aiGeneratedNotes.forEach(note => {
@@ -1271,9 +1271,6 @@ function RhythmGame() {
             <div className="game-overlay">
               <div className="game-header">
                 <h2 className="score">Score: {score}</h2>
-                <p className="game-instructions">
-                  Press Q, W, E when notes reach the green line
-                </p>
               </div>
 
               {countdown !== null && (

@@ -6,6 +6,7 @@ import Playlists from './pages/Playlists'
 import Playlist from './pages/Playlist'
 import Profile from './pages/Profile'
 import Login from './pages/Login'
+import Subscription from './pages/Subscription'
 import RhythmGame from './components/RhythmGame'
 import DinoGame from './components/DinoGame'
 import { CoinsProvider, useCoins } from './contexts/CoinsContext'
@@ -72,6 +73,11 @@ function AppContent() {
     navigate('/profile')
   }
 
+  const handleSubscriptionClick = () => {
+    setCurrentGame(null)
+    navigate('/subscription')
+  }
+
   const handleLogout = () => {
     logout()
     navigate('/login')
@@ -117,6 +123,10 @@ function AppContent() {
       return <Profile />
     }
 
+    if (currentPath === '/subscription') {
+      return <Subscription />
+    }
+
     // Default to home
     return <Home />
   }
@@ -127,6 +137,7 @@ function AppContent() {
   const isPlaylistsPage = currentPath === '/playlists'
   const isPlaylistPage = currentPath.startsWith('/playlist/')
   const isProfilePage = currentPath === '/profile'
+  const isSubscriptionPage = currentPath === '/subscription'
 
   // Don't show navbar on login page
   if (!isAuthenticated) {
@@ -182,6 +193,12 @@ function AppContent() {
                   className={`nav-link ${isProfilePage ? 'active' : ''}`}
                 >
                   Profile
+                </button>
+                <button
+                  onClick={handleSubscriptionClick}
+                  className={`nav-link ${isSubscriptionPage ? 'active' : ''}`}
+                >
+                  Subscription
                 </button>
                 <button
                   onClick={handleLogout}

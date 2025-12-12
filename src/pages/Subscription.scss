@@ -1,0 +1,352 @@
+@import '../styles/theme';
+
+.subscription-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 60px 20px;
+  min-height: 100vh;
+}
+
+.subscription-header {
+  text-align: center;
+  margin-bottom: 60px;
+}
+
+.subscription-title {
+  font-size: 3.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, $gray-100 0%, $white 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 16px;
+  filter: drop-shadow(0 0 30px rgba(16, 185, 129, 0.3));
+}
+
+.subscription-subtitle {
+  font-size: 1.25rem;
+  color: $gray-300;
+  margin-bottom: 40px;
+}
+
+.billing-toggle {
+  display: inline-flex;
+  gap: 8px;
+  padding: 6px;
+  background: $gray-800;
+  border-radius: 50px;
+  border: 1px solid $gray-600;
+}
+
+.billing-btn {
+  position: relative;
+  padding: 12px 32px;
+  border: none;
+  border-radius: 50px;
+  background: transparent;
+  color: $gray-400;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+
+  &.active {
+    background: $accent-green;
+    color: $white;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+  }
+
+  &:hover:not(.active) {
+    color: $white;
+  }
+
+  .savings-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    padding: 4px 8px;
+    background: $accent-green;
+    color: $white;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+}
+
+.tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 32px;
+  margin-bottom: 80px;
+}
+
+.tier-card {
+  position: relative;
+  background: $gray-900;
+  border: 2px solid $gray-700;
+  border-radius: 24px;
+  padding: 40px;
+  transition: all 0.3s ease;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: $gray-700;
+    transition: all 0.3s ease;
+  }
+
+  &.popular {
+    border-color: $accent-green;
+    box-shadow: 0 8px 32px rgba(16, 185, 129, 0.2);
+
+    &::before {
+      background: linear-gradient(90deg, $accent-green 0%, $accent-light 100%);
+    }
+  }
+
+  &.current {
+    border-color: $gray-500;
+
+    &::before {
+      background: $gray-500;
+    }
+  }
+
+  &:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.3);
+  }
+}
+
+.popular-badge {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  padding: 8px 16px;
+  background: linear-gradient(135deg, $accent-green 0%, $accent-light 100%);
+  color: $white;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.tier-header {
+  margin-bottom: 32px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid $gray-700;
+}
+
+.tier-name {
+  font-size: 2rem;
+  font-weight: 700;
+  color: $white;
+  margin-bottom: 16px;
+}
+
+.tier-price {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 8px;
+
+  .price-currency {
+    font-size: 1.5rem;
+    color: $gray-400;
+    font-weight: 600;
+  }
+
+  .price-amount {
+    font-size: 3.5rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, $white 0%, $gray-200 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .price-billing {
+    font-size: 1rem;
+    color: $gray-400;
+    margin-left: 8px;
+  }
+}
+
+.yearly-discount {
+  display: inline-block;
+  padding: 6px 12px;
+  background: rgba(16, 185, 129, 0.1);
+  color: $accent-green;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.tier-description {
+  font-size: 1.1rem;
+  color: $gray-300;
+  line-height: 1.6;
+}
+
+.tier-features {
+  margin-bottom: 32px;
+}
+
+.features-title,
+.limitations-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: $white;
+  margin-bottom: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.limitations-title {
+  margin-top: 24px;
+}
+
+.features-list,
+.limitations-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.feature-item,
+.limitation-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  color: $gray-300;
+  font-size: 1rem;
+  line-height: 1.6;
+  border-bottom: 1px solid transparentize($gray-700, 0.5);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  .check-icon {
+    flex-shrink: 0;
+    color: $accent-green;
+    margin-top: 2px;
+  }
+
+  .cross-icon {
+    flex-shrink: 0;
+    color: $gray-500;
+    margin-top: 2px;
+  }
+}
+
+.tier-btn {
+  width: 100%;
+  padding: 16px 32px;
+  border: 2px solid $gray-600;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: $white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  &:not(.current):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
+  }
+
+  &.current {
+    background: $gray-700;
+    border-color: $gray-600;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+}
+
+.subscription-faq {
+  margin-top: 80px;
+  padding-top: 60px;
+  border-top: 2px solid $gray-800;
+}
+
+.faq-title {
+  text-align: center;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: $white;
+  margin-bottom: 48px;
+}
+
+.faq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 32px;
+}
+
+.faq-item {
+  padding: 32px;
+  background: $gray-900;
+  border: 1px solid $gray-700;
+  border-radius: 16px;
+  transition: all 0.3s ease;
+
+  &:hover {
+    border-color: $accent-green;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.1);
+  }
+}
+
+.faq-question {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: $white;
+  margin-bottom: 12px;
+}
+
+.faq-answer {
+  font-size: 1rem;
+  color: $gray-300;
+  line-height: 1.7;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .subscription-title {
+    font-size: 2.5rem;
+  }
+
+  .tiers-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .billing-toggle {
+    flex-direction: column;
+    width: 100%;
+    max-width: 300px;
+    margin: 0 auto;
+  }
+
+  .billing-btn {
+    width: 100%;
+  }
+
+  .tier-card {
+    padding: 32px 24px;
+  }
+
+  .faq-grid {
+    grid-template-columns: 1fr;
+  }
+}

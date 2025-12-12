@@ -46,7 +46,7 @@ function DinoGame() {
     },
     obstacles: [],
     score: 0,
-    gameSpeed: 5
+    gameSpeed: 8
   })
 
   const CANVAS_WIDTH = 800
@@ -398,7 +398,7 @@ function DinoGame() {
       gameState.dino.lane = 1 // Start in middle lane
       gameState.obstacles = []
       gameState.score = 0
-      gameState.gameSpeed = 5
+      gameState.gameSpeed = 8
       setScore(0)
       setGameOver(false)
       spawnedBeatsRef.current.clear() // Reset AI beat tracking
@@ -688,7 +688,7 @@ function DinoGame() {
 
         // Increase difficulty
         if (frameCount % 500 === 0) {
-          gameState.gameSpeed += 0.5
+          gameState.gameSpeed += 0.8
         }
       }
 
