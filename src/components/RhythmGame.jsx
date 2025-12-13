@@ -10,8 +10,6 @@ function RhythmGame() {
   const { addCoins } = useCoins()
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
   const [score, setScore] = useState(0)
   const [notes, setNotes] = useState([])
   const [pressedKeys, setPressedKeys] = useState({ q: false, w: false, e: false })
@@ -272,7 +270,6 @@ function RhythmGame() {
       const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(url)}`
       setAudioFile(audioUrl)
       setFileName(nameOverride || `${info.title} - ${info.author}`)
-      setDuration(info.duration || 30) // Set duration from info or default to 30s for mock
       setScore(0)
 
       // Use AI-generated notes if available, otherwise fall back to beat detection
@@ -333,31 +330,43 @@ function RhythmGame() {
     if (countdown === 0) {
       // Start playing
       if (audioRef.current && audioFile) {
+        console.log('Countdown finished, attempting to play audio...')
         // Wait for audio to be ready before playing
         const attemptPlay = () => {
           if (audioRef.current) {
             // Check if audio has loaded enough to play
             if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA or higher
-              audioRef.current.play().catch(error => {
-                console.error('Failed to play audio:', error)
-                // Retry one more time after a short delay
-                setTimeout(() => {
-                  if (audioRef.current && audioRef.current.readyState >= 2) {
-                    audioRef.current.play().catch(e => console.error('Retry failed:', e))
-                  }
-                }, 200)
-              })
+              console.log('Audio ready, calling play()')
+              audioRef.current.play()
+                .then(() => {
+                  console.log('Audio playing successfully!')
+                  setIsPlaying(true)
+                })
+                .catch(error => {
+                  console.error('Failed to play audio:', error)
+                  // Retry one more time after a short delay
+                  setTimeout(() => {
+                    if (audioRef.current && audioRef.current.readyState >= 2) {
+                      audioRef.current.play()
+                        .then(() => {
+                          console.log('Audio playing successfully on retry!')
+                          setIsPlaying(true)
+                        })
+                        .catch(e => console.error('Retry failed:', e))
+                    }
+                  }, 200)
+                })
             } else {
               // Audio not ready yet, wait a bit and try again
-              console.log('Audio not ready, waiting...')
+              console.log('Audio not ready (readyState:', audioRef.current.readyState, '), waiting...')
               setTimeout(attemptPlay, 100)
             }
           }
         }
 
         attemptPlay()
-        setIsPlaying(true)
         if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+          console.log('Resuming audio context...')
           audioContextRef.current.resume()
         }
       }
@@ -371,27 +380,6 @@ function RhythmGame() {
 
     return () => clearTimeout(timer)
   }, [countdown, audioFile])
-
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-
-    const updateTime = () => setCurrentTime(audio.currentTime)
-    const updateDuration = () => {
-      // Only update duration if it's a valid number
-      if (!isNaN(audio.duration) && isFinite(audio.duration)) {
-        setDuration(audio.duration)
-      }
-    }
-
-    audio.addEventListener('timeupdate', updateTime)
-    audio.addEventListener('loadedmetadata', updateDuration)
-
-    return () => {
-      audio.removeEventListener('timeupdate', updateTime)
-      audio.removeEventListener('loadedmetadata', updateDuration)
-    }
-  }, [audioFile])
 
   useEffect(() => {
     if (!audioFile || !audioRef.current) return
@@ -846,7 +834,7 @@ function RhythmGame() {
         })
 
         notesRef.current = notesRef.current.filter(note => {
-          if (note.y > GAME_HEIGHT) {
+          if (note.y > HIT_LINE_Y + HIT_THRESHOLD) {
             // Note was missed - decrease health and reset combo
             if (!note.hit && !gameOver) {
               comboRef.current = 0
@@ -968,9 +956,9 @@ function RhythmGame() {
           consecutiveHitsRef.current += 1
           setConsecutiveHits(consecutiveHitsRef.current)
 
-          // Increase health on consecutive hits (every 5 hits)
-          if (consecutiveHitsRef.current % 5 === 0 && !gameOver) {
-            healthRef.current = Math.min(100, healthRef.current + 5)
+          // Recover health on consecutive hits (every 3 hits)
+          if (consecutiveHitsRef.current % 3 === 0 && !gameOver) {
+            healthRef.current = Math.min(100, healthRef.current + 2)
             setHealth(healthRef.current)
           }
 
@@ -1045,9 +1033,9 @@ function RhythmGame() {
             consecutiveHitsRef.current += 1
             setConsecutiveHits(consecutiveHitsRef.current)
 
-            // Increase health on consecutive hits (every 5 hits)
-            if (consecutiveHitsRef.current % 5 === 0 && !gameOver) {
-              healthRef.current = Math.min(100, healthRef.current + 5)
+            // Recover health on consecutive hits (every 3 hits)
+            if (consecutiveHitsRef.current % 3 === 0 && !gameOver) {
+              healthRef.current = Math.min(100, healthRef.current + 2)
               setHealth(healthRef.current)
             }
 
@@ -1109,8 +1097,6 @@ function RhythmGame() {
     setGameOver(false)
     setConsecutiveHits(0)
     consecutiveHitsRef.current = 0
-    setCurrentTime(0)
-    setDuration(0)
     setHitEffects([])
     hitEffectsRef.current = []
     setHitText(null)
@@ -1137,21 +1123,6 @@ function RhythmGame() {
 
     // Show song selection screen again
     setShowSongSelection(true)
-  }
-
-  const handleScrub = (event) => {
-    const newTime = parseFloat(event.target.value)
-    if (audioRef.current) {
-      audioRef.current.currentTime = newTime
-      setCurrentTime(newTime)
-    }
-  }
-
-  const formatTime = (seconds) => {
-    if (isNaN(seconds)) return '0:00'
-    const mins = Math.floor(seconds / 60)
-    const secs = Math.floor(seconds % 60)
-    return `${mins}:${secs.toString().padStart(2, '0')}`
   }
 
   return (
@@ -1239,8 +1210,27 @@ function RhythmGame() {
             )}
 
             <div className="game-overlay">
-              <div className="game-header">
+              <div className="rhythm-game-header">
                 <h2 className="score">Score: {score}</h2>
+                <div className="health-container">
+                  <div className="health-label">Health:</div>
+                  <div className="health-bar-outer">
+                    <div
+                      className="health-bar-inner"
+                      style={{
+                        width: `${health}%`,
+                        backgroundColor: health <= 20 ? '#FFC1CC' : health <= 50 ? '#B39CD0' : '#A8DADC',
+                        boxShadow: health <= 20
+                          ? '0 0 10px rgba(255, 193, 204, 0.8)'
+                          : health <= 50
+                            ? '0 0 10px rgba(179, 156, 208, 0.8)'
+                            : '0 0 10px rgba(168, 218, 220, 0.8)',
+                        transition: 'width 0.3s ease, background-color 0.3s ease'
+                      }}
+                    />
+                  </div>
+                  <div className="health-value">{health}%</div>
+                </div>
               </div>
 
               {countdown !== null && (
@@ -1307,55 +1297,6 @@ function RhythmGame() {
               />
             </div>
           </div>
-
-          <div className="player-section">
-          {audioFile && (
-            <audio
-              ref={audioRef}
-              src={audioFile}
-              crossOrigin="anonymous"
-              preload="auto"
-              onError={(e) => {
-                console.error('Audio error event:', e)
-                console.error('Audio error details:', {
-                  src: audioRef.current?.src,
-                  error: audioRef.current?.error,
-                  networkState: audioRef.current?.networkState,
-                  readyState: audioRef.current?.readyState
-                })
-                if (audioRef.current?.error) {
-                  console.error('Media error code:', audioRef.current.error.code)
-                  console.error('Media error message:', audioRef.current.error.message)
-                }
-              }}
-              onCanPlay={() => {
-                console.log('Audio can play - readyState:', audioRef.current?.readyState)
-              }}
-              onLoadStart={() => {
-                console.log('Audio load started:', audioFile)
-              }}
-              onLoadedData={() => {
-                console.log('Audio data loaded')
-              }}
-            />
-          )}
-
-          <div className="scrubber-container">
-            <input
-              type="range"
-              min="0"
-              max={duration || 0}
-              value={currentTime}
-              onChange={handleScrub}
-              className="scrubber"
-            />
-            <div className="time-display">
-              <span>{formatTime(currentTime)}</span>
-              <span>{formatTime(duration)}</span>
-            </div>
-          </div>
-        </div>
-
         </>
       )}
     </div>

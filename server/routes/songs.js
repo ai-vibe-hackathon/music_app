@@ -1,5 +1,6 @@
 import express from 'express'
-import multer from 'multer'
+// TODO: Install multer when npm registry is available: npm install multer
+// import multer from 'multer'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
@@ -8,7 +9,9 @@ import { query } from '../db.js'
 const router = express.Router()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+// TODO: Uncomment when multer is installed
 // Configure multer for file upload
+/*
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     const uploadDir = path.join(__dirname, '../uploads/audio')
@@ -42,6 +45,7 @@ const upload = multer({
     }
   }
 })
+*/
 
 // Get all songs
 router.get('/', async (req, res) => {
@@ -60,8 +64,8 @@ router.get('/', async (req, res) => {
   }
 })
 
-// Create a new song
-router.post('/', upload.single('audio_file'), async (req, res) => {
+// Create a new song (multer disabled until package is installed)
+router.post('/', async (req, res) => {
   try {
     const { name, artist_name, artist_id, youtube_url, difficulty, cover_image_url, source_type } = req.body
 

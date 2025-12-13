@@ -3,6 +3,7 @@ import { exec } from 'child_process'
 import { promisify } from 'util'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { query } from '../db.js'
 
 const execAsync = promisify(exec)
 const __filename = fileURLToPath(import.meta.url)
@@ -164,7 +165,7 @@ router.get('/audio', async (req, res) => {
 
 /**
  * GET /generate-notes
- * Generate rhythm game notes from YouTube URL
+ * Generate rhythm game notes from YouTube URL (with database caching)
  */
 router.get('/generate-notes', async (req, res) => {
   try {
@@ -184,10 +185,42 @@ router.get('/generate-notes', async (req, res) => {
 
     console.log('Generating notes for:', url, 'difficulty:', difficulty)
 
-    // Get video duration using yt-dlp
-    const { stdout } = await execAsync(`yt-dlp --dump-json "${url}"`)
-    const videoInfo = JSON.parse(stdout)
-    const duration = parseInt(videoInfo.duration)
+    // Check if we have this song in the database
+    let songId = null
+    let duration = null
+
+    const songResult = await query(
+      'SELECT id, duration FROM songs WHERE youtube_url = $1',
+      [url]
+    )
+
+    if (songResult.rows.length > 0) {
+      songId = songResult.rows[0].id
+      duration = songResult.rows[0].duration
+
+      // Check if notes already exist in database
+      const notesResult = await query(
+        'SELECT notes, note_count, duration FROM rhythm_notes WHERE song_id = $1 AND difficulty = $2',
+        [songId, difficulty]
+      )
+
+      if (notesResult.rows.length > 0) {
+        console.log(`✓ Using cached notes from database (${notesResult.rows[0].note_count} notes)`)
+        return res.json({
+          success: true,
+          notes: notesResult.rows[0].notes,
+          count: notesResult.rows[0].note_count,
+          cached: true
+        })
+      }
+    }
+
+    // If we don't have duration yet, fetch video info
+    if (!duration) {
+      const { stdout } = await execAsync(`yt-dlp --dump-json "${url}"`)
+      const videoInfo = JSON.parse(stdout)
+      duration = parseInt(videoInfo.duration)
+    }
 
     // Generate notes based on difficulty
     const generateNotes = (difficulty, duration) => {
@@ -245,10 +278,28 @@ router.get('/generate-notes', async (req, res) => {
 
     console.log(`✓ Generated ${notes.length} notes for ${duration}s video`)
 
+    // Save to database if we have a song_id
+    if (songId) {
+      try {
+        await query(
+          `INSERT INTO rhythm_notes (song_id, difficulty, notes, note_count, duration)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (song_id, difficulty)
+           DO UPDATE SET notes = $3, note_count = $4, duration = $5, updated_at = NOW()`,
+          [songId, difficulty, JSON.stringify(notes), notes.length, duration]
+        )
+        console.log(`✓ Saved notes to database for future use`)
+      } catch (dbError) {
+        console.error('Error saving notes to database:', dbError)
+        // Continue even if saving fails
+      }
+    }
+
     res.json({
       success: true,
       notes: notes,
-      count: notes.length
+      count: notes.length,
+      cached: false
     })
 
   } catch (error) {

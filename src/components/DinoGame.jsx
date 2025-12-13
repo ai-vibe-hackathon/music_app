@@ -17,8 +17,6 @@ function DinoGame() {
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [isLoadingYoutube, setIsLoadingYoutube] = useState(false)
   const [loadingProgress, setLoadingProgress] = useState('')
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [countdown, setCountdown] = useState(null)
   const [leaderboard, setLeaderboard] = useState([])
@@ -175,7 +173,6 @@ function DinoGame() {
 
       const info = await infoResponse.json()
       setLoadingProgress(`Analyzing: ${info.title}...`)
-      setDuration(info.duration)
 
       // Generate beat timestamps using Madmom for obstacle spawning
       const notesController = new AbortController()
@@ -860,7 +857,7 @@ function DinoGame() {
         </div>
       ) : (
         <>
-          <div className="game-header">
+          <div className="dino-game-header">
             <h1 className="dino-game-title">Dino Runner</h1>
             <button
               onClick={() => {
@@ -896,23 +893,6 @@ function DinoGame() {
               <span className="now-playing">Now Playing:</span>
               <span className="song-name">{fileName}</span>
             </div>
-          </div>
-          <div className="player-section">
-            <div className="scrubber-container">
-              <input
-                type="range"
-                min="0"
-                max={duration || 0}
-                value={currentTime}
-                onChange={handleScrub}
-                className="scrubber"
-              />
-              <div className="time-display">
-                <span>{formatTime(currentTime)}</span>
-                <span>{formatTime(duration)}</span>
-              </div>
-            </div>
-
           </div>
 
           <div className="dino-game-section">
@@ -990,7 +970,11 @@ function DinoGame() {
               crossOrigin="anonymous"
               loop
               onError={(e) => {
-                console.error('Audio playback error:', e)
+                console.error('Audio playback error:', e.target.error)
+                alert(`Audio loading failed. Error: ${e.target.error?.message || 'Unknown error'}. Please try a different song.`)
+                setShowSongSelection(true)
+                setAudioFile(null)
+                setFileName('')
               }}
             />
           )}

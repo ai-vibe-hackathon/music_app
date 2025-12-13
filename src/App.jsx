@@ -8,7 +8,6 @@ import Playlist from './pages/Playlist'
 import Profile from './pages/Profile'
 import Social from './pages/Social'
 import Login from './pages/Login'
-import Subscription from './pages/Subscription'
 import Song from './pages/Song'
 import Mashup from './pages/Mashup'
 import RhythmGame from './components/RhythmGame'
@@ -76,11 +75,6 @@ function AppContent() {
   const handleProfileClick = () => {
     setCurrentGame(null)
     navigate('/profile')
-  }
-
-  const handleSubscriptionClick = () => {
-    setCurrentGame(null)
-    navigate('/subscription')
   }
 
   const handleMashupClick = () => {
@@ -164,10 +158,6 @@ function AppContent() {
       return <Profile />
     }
 
-    if (currentPath === '/subscription') {
-      return <Subscription />
-    }
-
     // Default to home
     return <Home />
   }
@@ -179,7 +169,6 @@ function AppContent() {
   const isPlaylistsPage = currentPath === '/playlists'
   const isPlaylistPage = currentPath.startsWith('/playlist/')
   const isProfilePage = currentPath === '/profile'
-  const isSubscriptionPage = currentPath === '/subscription'
   const isMashupPage = currentPath === '/mashup'
   const isSocialPage = currentPath === '/social'
 
@@ -249,12 +238,6 @@ function AppContent() {
                   className={`nav-link ${isProfilePage ? 'active' : ''}`}
                 >
                   Profile
-                </button>
-                <button
-                  onClick={handleSubscriptionClick}
-                  className={`nav-link ${isSubscriptionPage ? 'active' : ''}`}
-                >
-                  Subscription
                 </button>
                 <button
                   onClick={handleLogout}

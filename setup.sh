@@ -17,10 +17,6 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 # Configuration
-DB_CONTAINER="opheleon_postgres"
-DB_NAME="opheleon"
-DB_USER="opheleon_user"
-DB_PASSWORD="opheleon_password"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MIGRATIONS_DIR="$SCRIPT_DIR/server/migrations"
 
@@ -52,24 +48,95 @@ fi
 
 # Parse command line arguments
 CLEAN_SLATE=false
-if [ "$1" == "--clean" ] || [ "$1" == "-c" ]; then
-    CLEAN_SLATE=true
+DEV_MODE=true
+COMPOSE_FILE="docker-compose.dev.yml"
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --clean|-c)
+            CLEAN_SLATE=true
+            shift
+            ;;
+        --prod|-p)
+            DEV_MODE=false
+            COMPOSE_FILE="docker-compose.yml"
+            shift
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"
+            echo "Usage: ./setup.sh [--clean|-c] [--prod|-p]"
+            echo "  --clean, -c   Clean slate mode (remove all volumes)"
+            echo "  --prod, -p    Production mode (default: development with hot reload)"
+            exit 1
+            ;;
+    esac
+done
+
+if [ "$CLEAN_SLATE" = true ]; then
     echo -e "${YELLOW}⚠  Clean slate mode: Will remove all volumes and data${NC}\n"
+fi
+
+if [ "$DEV_MODE" = true ]; then
+    # Development mode container names and database config
+    DB_CONTAINER="opheleon-database-dev"
+    REDIS_CONTAINER="opheleon-redis-dev"
+    BACKEND_CONTAINER="opheleon-backend-dev"
+    FRONTEND_CONTAINER="opheleon-frontend-dev"
+    DB_NAME="opheleon_dev"
+    DB_USER="opheleon"
+    DB_PASSWORD="opheleon_dev_password"
+
+    echo -e "${CYAN}🔧 Development mode enabled: Hot reloading active${NC}"
+    echo -e "${CYAN}   Frontend: http://localhost:5173${NC}"
+    echo -e "${CYAN}   Backend: http://localhost:3002${NC}\n"
+else
+    # Production mode container names and database config
+    DB_CONTAINER="opheleon_postgres"
+    REDIS_CONTAINER="opheleon_redis"
+    BACKEND_CONTAINER="opheleon_backend"
+    FRONTEND_CONTAINER="opheleon_frontend"
+    DB_NAME="opheleon"
+    DB_USER="opheleon_user"
+    DB_PASSWORD="opheleon_password"
+
+    echo -e "${CYAN}🚀 Production mode enabled${NC}"
+    echo -e "${CYAN}   Frontend: http://localhost:3001${NC}"
+    echo -e "${CYAN}   Backend: http://localhost:3002${NC}\n"
 fi
 
 # Step 1: Tear down existing containers and volumes
 echo -e "${YELLOW}Step 1: Tearing down existing containers and volumes...${NC}"
 
+# First, try docker-compose down
 if [ "$CLEAN_SLATE" = true ]; then
     echo -e "${RED}  WARNING: Removing all containers, networks, and volumes (all data will be lost)${NC}"
     echo "  Stopping and removing containers, networks, and volumes..."
-    $COMPOSE_CMD down -v --remove-orphans 2>/dev/null || true
+    $COMPOSE_CMD -f $COMPOSE_FILE down -v --remove-orphans 2>/dev/null || true
     echo -e "${GREEN}✓ Complete teardown finished${NC}\n"
 else
     echo "  Stopping containers (preserving volumes)..."
-    $COMPOSE_CMD down --remove-orphans 2>/dev/null || true
+    $COMPOSE_CMD -f $COMPOSE_FILE down --remove-orphans 2>/dev/null || true
     echo -e "${GREEN}✓ Containers stopped (data preserved)${NC}\n"
 fi
+
+# Clean up any orphaned containers that might cause conflicts
+echo "  Cleaning up any orphaned containers..."
+docker rm -f opheleon_postgres opheleon_redis opheleon_backend opheleon_frontend opheleon_pgadmin opheleon_redis_commander \
+    opheleon-database-dev opheleon-redis-dev opheleon-backend-dev opheleon-frontend-dev 2>/dev/null || true
+echo -e "${GREEN}✓ Cleanup complete${NC}\n"
+
+# Kill any processes using the required ports
+echo "  Checking for port conflicts..."
+PORTS=(3001 3002 5173 5432 5433 6379 6380 5050 8081)
+for PORT in "${PORTS[@]}"; do
+    PIDS=$(lsof -ti:$PORT 2>/dev/null || true)
+    if [ ! -z "$PIDS" ]; then
+        echo "  Killing processes using port $PORT..."
+        echo "$PIDS" | xargs kill -9 2>/dev/null || true
+        sleep 0.5  # Give processes time to die
+    fi
+done
+echo -e "${GREEN}✓ Port conflicts resolved${NC}\n"
 
 # Step 2: Build and start all services
 echo -e "${YELLOW}Step 2: Building and starting all services...${NC}"
@@ -77,11 +144,12 @@ echo "This may take a few minutes on first run..."
 echo ""
 
 # Build services
-echo "  Building services..."
-$COMPOSE_CMD build
+echo "  Building services (this may take a while)..."
+$COMPOSE_CMD -f $COMPOSE_FILE build --progress=plain 2>&1 | grep -E "^#|^=>|FINISHED|ERROR" || true
 
+echo ""
 echo "  Starting services..."
-$COMPOSE_CMD up -d
+$COMPOSE_CMD -f $COMPOSE_FILE up -d 2>&1
 
 echo -e "${GREEN}✓ All services started${NC}\n"
 
@@ -92,11 +160,11 @@ echo -e "${YELLOW}Step 3: Waiting for services to be ready...${NC}"
 echo -n "  Waiting for PostgreSQL... "
 MAX_RETRIES=30
 RETRY_COUNT=0
-until docker exec opheleon_postgres pg_isready -U opheleon_user -d opheleon > /dev/null 2>&1; do
+until docker exec $DB_CONTAINER pg_isready -U $DB_USER -d $DB_NAME > /dev/null 2>&1; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
         echo -e "${RED}✗ Timeout${NC}"
-        echo "PostgreSQL failed to start. Check logs with: docker-compose logs postgres"
+        echo "PostgreSQL failed to start. Check logs with: $COMPOSE_CMD -f $COMPOSE_FILE logs database"
         exit 1
     fi
     sleep 1
@@ -106,11 +174,11 @@ echo -e "${GREEN}✓${NC}"
 # Wait for Redis
 echo -n "  Waiting for Redis... "
 RETRY_COUNT=0
-until docker exec opheleon_redis redis-cli ping > /dev/null 2>&1; do
+until docker exec $REDIS_CONTAINER redis-cli ping > /dev/null 2>&1; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
         echo -e "${RED}✗ Timeout${NC}"
-        echo "Redis failed to start. Check logs with: docker-compose logs redis"
+        echo "Redis failed to start. Check logs with: $COMPOSE_CMD -f $COMPOSE_FILE logs redis"
         exit 1
     fi
     sleep 1
@@ -124,7 +192,7 @@ until curl -s http://localhost:3002/health > /dev/null 2>&1; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
         echo -e "${RED}✗ Timeout${NC}"
-        echo "Backend failed to start. Check logs with: docker-compose logs backend"
+        echo "Backend failed to start. Check logs with: $COMPOSE_CMD -f $COMPOSE_FILE logs backend"
         exit 1
     fi
     sleep 1
@@ -134,11 +202,16 @@ echo -e "${GREEN}✓${NC}"
 # Wait for Frontend
 echo -n "  Waiting for Frontend... "
 RETRY_COUNT=0
-until curl -s http://localhost:3001 > /dev/null 2>&1; do
+if [ "$DEV_MODE" = true ]; then
+    FRONTEND_URL="http://localhost:5173"
+else
+    FRONTEND_URL="http://localhost:3001"
+fi
+until curl -s $FRONTEND_URL > /dev/null 2>&1; do
     RETRY_COUNT=$((RETRY_COUNT + 1))
     if [ $RETRY_COUNT -ge $MAX_RETRIES ]; then
         echo -e "${RED}✗ Timeout${NC}"
-        echo "Frontend failed to start. Check logs with: docker-compose logs frontend"
+        echo "Frontend failed to start. Check logs with: $COMPOSE_CMD -f $COMPOSE_FILE logs frontend"
         exit 1
     fi
     sleep 1
@@ -202,18 +275,18 @@ echo -e "${GREEN}✓ Migrations completed${NC}\n"
 echo -e "${YELLOW}Step 5: Populating Redis cache...${NC}"
 
 # Get user count
-USER_COUNT=$(docker exec opheleon_postgres psql -U opheleon_user -d opheleon -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ' || echo "0")
+USER_COUNT=$(docker exec $DB_CONTAINER psql -U $DB_USER -d $DB_NAME -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ' || echo "0")
 
 if [ "$USER_COUNT" -gt 0 ]; then
     echo "  Found $USER_COUNT users in database"
     echo -n "  Caching user profiles... "
 
     # Cache user profiles
-    docker exec opheleon_postgres psql -U opheleon_user -d opheleon -t -A -F'|' -c \
+    docker exec $DB_CONTAINER psql -U $DB_USER -d $DB_NAME -t -A -F'|' -c \
         "SELECT id, username FROM users;" | while IFS='|' read -r user_id username; do
         if [ -n "$user_id" ]; then
             # Get full profile
-            PROFILE=$(docker exec opheleon_postgres psql -U opheleon_user -d opheleon -t -A -F'|' -c \
+            PROFILE=$(docker exec $DB_CONTAINER psql -U $DB_USER -d $DB_NAME -t -A -F'|' -c \
                 "SELECT u.username, uc.current_balance, us.total_games_played, us.rhythm_game_high_score
                  FROM users u
                  LEFT JOIN user_coins uc ON uc.user_id = u.id
@@ -222,9 +295,9 @@ if [ "$USER_COUNT" -gt 0 ]; then
 
             if [ -n "$PROFILE" ]; then
                 IFS='|' read -r username coins games score <<< "$PROFILE"
-                docker exec opheleon_redis redis-cli HMSET "user:profile:$user_id" \
+                docker exec $REDIS_CONTAINER redis-cli HMSET "user:profile:$user_id" \
                     username "$username" coins "$coins" games "$games" score "$score" > /dev/null 2>&1
-                docker exec opheleon_redis redis-cli EXPIRE "user:profile:$user_id" 3600 > /dev/null 2>&1
+                docker exec $REDIS_CONTAINER redis-cli EXPIRE "user:profile:$user_id" 3600 > /dev/null 2>&1
             fi
         fi
     done
@@ -246,41 +319,63 @@ echo -e "${NC}\n"
 echo -e "${CYAN}Running Services:${NC}\n"
 
 # Show running containers
-docker-compose ps
+$COMPOSE_CMD -f $COMPOSE_FILE ps
 
 echo ""
 echo -e "${CYAN}Access URLs:${NC}\n"
 
-echo -e "${GREEN}Frontend:${NC}"
-echo "  🌐 Application: http://localhost:3001"
-echo "  📱 Development: http://localhost:5173 (if running locally)"
-echo ""
-
-echo -e "${GREEN}Backend:${NC}"
-echo "  🔌 API Server: http://localhost:3002"
-echo "  ❤️  Health Check: http://localhost:3002/health"
+if [ "$DEV_MODE" = true ]; then
+    echo -e "${GREEN}Frontend (Development - Hot Reload):${NC}"
+    echo "  🌐 Application: http://localhost:5173"
+    echo ""
+    echo -e "${GREEN}Backend (Development - Hot Reload):${NC}"
+    echo "  🔌 API Server: http://localhost:3002"
+    echo "  ❤️  Health Check: http://localhost:3002/health"
+    echo ""
+else
+    echo -e "${GREEN}Frontend (Production):${NC}"
+    echo "  🌐 Application: http://localhost:3001"
+    echo ""
+    echo -e "${GREEN}Backend:${NC}"
+    echo "  🔌 API Server: http://localhost:3002"
+    echo "  ❤️  Health Check: http://localhost:3002/health"
+    echo ""
+fi
 echo ""
 
 echo -e "${GREEN}Database & Cache:${NC}"
-echo "  🐘 PostgreSQL: localhost:5432"
-echo "     Database: opheleon"
-echo "     Username: opheleon_user"
-echo "     Password: opheleon_password"
-echo ""
-echo "  🔴 Redis: localhost:6379"
+if [ "$DEV_MODE" = true ]; then
+    echo "  🐘 PostgreSQL: localhost:5433"
+    echo "     Database: $DB_NAME"
+    echo "     Username: $DB_USER"
+    echo "     Password: $DB_PASSWORD"
+    echo ""
+    echo "  🔴 Redis: localhost:6380"
+else
+    echo "  🐘 PostgreSQL: localhost:5432"
+    echo "     Database: $DB_NAME"
+    echo "     Username: $DB_USER"
+    echo "     Password: $DB_PASSWORD"
+    echo ""
+    echo "  🔴 Redis: localhost:6379"
+fi
 echo ""
 
 echo -e "${GREEN}Admin Tools:${NC}"
-echo "  📊 pgAdmin: http://localhost:5050"
-echo "     Email: admin@opheleon.local"
-echo "     Password: admin"
-echo ""
-echo "  🔧 Redis Commander: http://localhost:8081"
+if [ "$DEV_MODE" = false ]; then
+    echo "  📊 pgAdmin: http://localhost:5050"
+    echo "     Email: admin@opheleon.local"
+    echo "     Password: admin"
+    echo ""
+    echo "  🔧 Redis Commander: http://localhost:8081"
+else
+    echo "  (Admin tools not included in development mode)"
+fi
 echo ""
 
 # Show database stats
 echo -e "${CYAN}Database Status:${NC}\n"
-DB_STATS=$(docker exec opheleon_postgres psql -U opheleon_user -d opheleon -c \
+DB_STATS=$(docker exec $DB_CONTAINER psql -U $DB_USER -d $DB_NAME -c \
     "SELECT
         (SELECT COUNT(*) FROM users) as users,
         (SELECT COALESCE(SUM(current_balance), 0) FROM user_coins) as total_coins,
@@ -296,18 +391,23 @@ fi
 
 echo ""
 echo -e "${CYAN}Useful Commands:${NC}\n"
-echo "  View logs:           docker-compose logs -f"
-echo "  Stop services:       docker-compose down"
-echo "  Restart services:    docker-compose restart"
-echo "  Rebuild services:    docker-compose up -d --build"
+echo "  View logs:           $COMPOSE_CMD -f $COMPOSE_FILE logs -f"
+echo "  Stop services:       $COMPOSE_CMD -f $COMPOSE_FILE down"
+echo "  Restart services:    $COMPOSE_CMD -f $COMPOSE_FILE restart"
+echo "  Rebuild services:    $COMPOSE_CMD -f $COMPOSE_FILE up -d --build"
 echo ""
-echo "  Backend logs:        docker-compose logs -f backend"
-echo "  Frontend logs:       docker-compose logs -f frontend"
-echo "  Database logs:       docker-compose logs -f postgres"
+echo "  Backend logs:        $COMPOSE_CMD -f $COMPOSE_FILE logs -f backend"
+echo "  Frontend logs:       $COMPOSE_CMD -f $COMPOSE_FILE logs -f frontend"
+echo "  Database logs:       $COMPOSE_CMD -f $COMPOSE_FILE logs -f database"
 echo ""
-echo "  Connect to DB:       docker exec -it opheleon_postgres psql -U opheleon_user -d opheleon"
-echo "  Connect to Redis:    docker exec -it opheleon_redis redis-cli"
+echo "  Connect to DB:       docker exec -it $DB_CONTAINER psql -U $DB_USER -d $DB_NAME"
+echo "  Connect to Redis:    docker exec -it $REDIS_CONTAINER redis-cli"
 echo ""
 
-echo -e "${GREEN}🎉 Your Opheleon application is ready!${NC}"
-echo -e "   Open ${CYAN}http://localhost:3001${NC} to get started\n"
+if [ "$DEV_MODE" = true ]; then
+    echo -e "${GREEN}🎉 Your Opheleon application is ready!${NC}"
+    echo -e "   Open ${CYAN}http://localhost:5173${NC} to get started (with hot reload)\\n"
+else
+    echo -e "${GREEN}🎉 Your Opheleon application is ready!${NC}"
+    echo -e "   Open ${CYAN}http://localhost:3001${NC} to get started\\n"
+fi

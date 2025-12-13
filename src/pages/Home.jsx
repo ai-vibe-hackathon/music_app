@@ -37,9 +37,9 @@ function Home() {
         const transformedData = {
           featuredPlaylists: data.featuredPlaylists.map(p => ({
             id: p.id,
-            title: p.title,
+            title: p.name || p.title,
             description: p.description,
-            cover: p.cover_emoji || '🎵',
+            cover: p.icon || p.cover_emoji || '🎵',
             genre: p.genre_name || p.genre,
             songCount: parseInt(p.song_count) || 0,
             favoritesCount: p.favorites_count
@@ -65,14 +65,14 @@ function Home() {
             id: g.id,
             name: g.name,
             description: g.description,
-            icon: g.icon_emoji || '🎵',
+            icon: g.icon || g.icon_emoji || '🎵',
             playlistCount: parseInt(g.playlist_count) || 0
           })),
-          favoritePlaylists: data.favoritePlaylists.map(p => ({
+          favoritePlaylists: (data.favoritePlaylists || []).map(p => ({
             id: p.id,
-            title: p.title,
+            title: p.name || p.title,
             description: p.description,
-            cover: p.cover_emoji || '🎵',
+            cover: p.icon || p.cover_emoji || '🎵',
             genre: p.genre_name || p.genre,
             songCount: parseInt(p.song_count) || 0,
             favoritesCount: p.favorites_count

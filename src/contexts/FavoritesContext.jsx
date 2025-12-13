@@ -101,7 +101,11 @@ export const FavoritesProvider = ({ children }) => {
         })
 
         if (!response.ok) {
-          throw new Error('Failed to update favorite status')
+          // Don't throw error for 401 - just means not authenticated, localStorage will handle it
+          if (response.status !== 401) {
+            console.error('Failed to update favorite status on server')
+          }
+          return
         }
 
         console.log(isFavorited ? 'Removed from favorites' : 'Added to favorites')

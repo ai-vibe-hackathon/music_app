@@ -12,7 +12,6 @@ function JumpGame({ onBack }) {
   const gameLoopRef = useRef(null)
   const audioContextRef = useRef(null)
   const analyserRef = useRef(null)
-  const keysPressed = useRef({ left: false, right: false })
 
   const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
   const [countdown, setCountdown] = useState(null)
@@ -66,32 +65,20 @@ function JumpGame({ onBack }) {
     }
   }, [score, highScore])
 
-  // Handle keyboard input for horizontal movement
+  // Handle keyboard input
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const handleKeyPress = (e) => {
       if (gameState !== 'playing') return
 
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        keysPressed.current.left = true
+        handleJump(0)
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        keysPressed.current.right = true
+        handleJump(1)
       }
     }
 
-    const handleKeyUp = (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        keysPressed.current.left = false
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        keysPressed.current.right = false
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-    }
+    window.addEventListener('keydown', handleKeyPress)
+    return () => window.removeEventListener('keydown', handleKeyPress)
   }, [gameState])
 
   const handleJump = (targetLane) => {
@@ -226,15 +213,6 @@ function JumpGame({ onBack }) {
     const deltaTime = timestamp - state.lastFrameTime
     state.lastFrameTime = timestamp
 
-    // Handle horizontal movement with keyboard
-    const moveSpeed = 4
-    if (keysPressed.current.left) {
-      state.player.x = Math.max(20, state.player.x - moveSpeed)
-    }
-    if (keysPressed.current.right) {
-      state.player.x = Math.min(CANVAS_WIDTH - 20, state.player.x + moveSpeed)
-    }
-
     // Update player jump animation
     if (state.player.isJumping) {
       state.player.jumpProgress += deltaTime * 0.005
@@ -326,7 +304,7 @@ function JumpGame({ onBack }) {
     })
 
     // Draw player
-    let playerX = state.player.x
+    const playerX = state.player.currentLane * LANE_WIDTH + LANE_WIDTH / 2
     let playerY = state.player.y
 
     // Apply jump animation

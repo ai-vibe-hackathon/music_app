@@ -35,6 +35,8 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         u.username,
         u.email,
         u.created_at,
+        u.subscription_tier,
+        u.subscription_expires_at,
         uc.current_balance as coins,
         uc.total_earned,
         uc.total_spent,
@@ -75,7 +77,9 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         id: profile.id,
         username: profile.username,
         email: profile.email,
-        createdAt: profile.created_at
+        createdAt: profile.created_at,
+        subscription_tier: profile.subscription_tier || 'free',
+        subscription_expires_at: profile.subscription_expires_at
       },
       coins: profile.coins || 0,
       stats: {

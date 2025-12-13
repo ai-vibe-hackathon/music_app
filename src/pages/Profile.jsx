@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import './Profile.scss'
+import './Subscription.scss'
+import Subscription from './Subscription'
 
 function Profile({ userId }) {
   const { user } = useAuth()
@@ -12,7 +14,74 @@ function Profile({ userId }) {
   const [friends, setFriends] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [activeTab, setActiveTab] = useState('overview') // 'overview' or 'rewards'
+  const [activeTab, setActiveTab] = useState('overview') // 'overview', 'rewards', or 'subscription'
+
+  // Subscription state
+  const [billingCycle, setBillingCycle] = useState('monthly') // 'monthly' or 'yearly'
+  const [currentTier, setCurrentTier] = useState('free') // User's current tier
+
+  // Subscription tiers data
+  const tiers = [
+    {
+      id: 'free',
+      name: 'Free',
+      price: 0,
+      billingText: 'Forever free',
+      description: 'Perfect for casual music lovers',
+      features: [
+        'Access to basic playlists',
+        'Play rhythm game with ads',
+        'Play dino game with ads',
+        'Standard audio quality',
+        'Limited song uploads',
+        'Community playlists access'
+      ],
+      limitations: [
+        'Ads between games',
+        'Max 10 custom playlists',
+        'Standard quality only'
+      ],
+      buttonText: 'Current Plan',
+      isPopular: false,
+      gradient: 'linear-gradient(135deg, #4B5563 0%, #374151 100%)'
+    },
+    {
+      id: 'premium',
+      name: 'Premium',
+      price: billingCycle === 'monthly' ? 9.99 : 99.99,
+      billingText: billingCycle === 'monthly' ? 'per month' : 'per year',
+      yearlyDiscount: billingCycle === 'yearly' ? 'Save $20/year' : null,
+      description: 'Unlock the full Opheleon experience',
+      features: [
+        'Ad-free gaming experience',
+        'Unlimited custom playlists',
+        'High-quality audio streaming',
+        'Exclusive premium playlists',
+        'Advanced game statistics',
+        'Custom themes and avatars',
+        'Priority customer support',
+        'Early access to new features',
+        'Downloadable playlists',
+        'Cross-device sync'
+      ],
+      limitations: [],
+      buttonText: currentTier === 'premium' ? 'Current Plan' : 'Upgrade to Premium',
+      isPopular: true,
+      gradient: 'linear-gradient(135deg, #10B981 0%, #6EE7B7 100%)'
+    }
+  ]
+
+  const handleSubscribe = (tierId) => {
+    if (tierId === currentTier) return
+
+    if (tierId === 'premium') {
+      alert('Payment integration coming soon!')
+      // TODO: Integrate payment system (Stripe, PayPal, etc.)
+    } else {
+      alert('Downgrade to free tier?')
+      // TODO: Handle downgrade logic
+    }
+  }
 
   // Use provided userId or fall back to current user's id
   const profileUserId = userId || user?.id
@@ -55,6 +124,11 @@ function Profile({ userId }) {
       setFavorites(favoritesData)
       setGenres(genresData.genres || [])
       setRecentGames(gamesData.recentGames || [])
+
+      // Set user's subscription tier from profile data
+      if (profileData.user && profileData.user.subscription_tier) {
+        setCurrentTier(profileData.user.subscription_tier)
+      }
 
       // Generate mock rewards based on user stats
       const stats = profileData.stats
@@ -371,6 +445,12 @@ function Profile({ userId }) {
         >
           🏆 Rewards
         </button>
+        <button
+          className={`tab-btn ${activeTab === 'subscription' ? 'active' : ''}`}
+          onClick={() => setActiveTab('subscription')}
+        >
+          💎 Subscription
+        </button>
       </div>
 
       {/* Overview Tab */}
@@ -565,6 +645,11 @@ function Profile({ userId }) {
             )}
           </div>
         </>
+      )}
+
+      {/* Subscription Tab */}
+      {activeTab === 'subscription' && (
+       <Subscription />
       )}
     </div>
   )

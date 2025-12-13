@@ -75,9 +75,17 @@
 
 .tiers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 32px;
   margin-bottom: 80px;
+
+  @media (max-width: 1200px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
 }
 
 .tier-card {
@@ -88,6 +96,8 @@
   padding: 40px;
   transition: all 0.3s ease;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 
   &::before {
     content: '';
@@ -197,6 +207,7 @@
 
 .tier-features {
   margin-bottom: 32px;
+  flex: 1;
 }
 
 .features-title,
@@ -260,6 +271,7 @@
   transition: all 0.3s ease;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  margin-top: auto;
 
   &:not(.current):hover {
     transform: translateY(-2px);

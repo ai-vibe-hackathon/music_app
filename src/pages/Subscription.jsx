@@ -11,54 +11,77 @@ function Subscription() {
       name: 'Free',
       price: 0,
       billingText: 'Forever free',
-      description: 'Perfect for casual music lovers',
+      description: 'Perfect for trying out Opheleon',
       features: [
         'Access to basic playlists',
         'Play rhythm game with ads',
         'Play dino game with ads',
+        'Play jump game with ads',
         'Standard audio quality',
-        'Limited song uploads',
         'Community playlists access'
       ],
       limitations: [
         'Ads between games',
-        'Max 10 custom playlists',
-        'Standard quality only'
+        'Max 5 custom playlists',
+        'Standard quality only',
+        'Limited song uploads'
       ],
       buttonText: 'Current Plan',
       isPopular: false,
       gradient: 'linear-gradient(135deg, #4B5563 0%, #374151 100%)'
     },
     {
-      id: 'premium',
-      name: 'Premium',
-      price: billingCycle === 'monthly' ? 9.99 : 99.99,
+      id: 'casual',
+      name: 'Casual',
+      price: billingCycle === 'monthly' ? 4.99 : 49.99,
       billingText: billingCycle === 'monthly' ? 'per month' : 'per year',
-      yearlyDiscount: billingCycle === 'yearly' ? 'Save $20/year' : null,
-      description: 'Unlock the full Opheleon experience',
+      yearlyDiscount: billingCycle === 'yearly' ? 'Save $10/year' : null,
+      description: 'For music lovers who play regularly',
       features: [
         'Ad-free gaming experience',
         'Unlimited custom playlists',
         'High-quality audio streaming',
-        'Exclusive premium playlists',
-        'Advanced game statistics',
-        'Custom themes and avatars',
-        'Priority customer support',
-        'Early access to new features',
-        'Downloadable playlists',
+        'All games unlocked',
+        'Extended game statistics',
+        'Custom profile themes',
+        'Download playlists offline',
         'Cross-device sync'
       ],
       limitations: [],
-      buttonText: currentTier === 'premium' ? 'Current Plan' : 'Upgrade to Premium',
+      buttonText: currentTier === 'casual' ? 'Current Plan' : 'Upgrade to Casual',
       isPopular: true,
-      gradient: 'linear-gradient(135deg, #10B981 0%, #6EE7B7 100%)'
+      gradient: 'linear-gradient(135deg, #3B82F6 0%, #60A5FA 100%)'
+    },
+    {
+      id: 'creator',
+      name: 'Creator',
+      price: billingCycle === 'monthly' ? 9.99 : 99.99,
+      billingText: billingCycle === 'monthly' ? 'per month' : 'per year',
+      yearlyDiscount: billingCycle === 'yearly' ? 'Save $20/year' : null,
+      description: 'For music creators and mashup artists',
+      features: [
+        'Everything in Casual, plus:',
+        'Upload unlimited songs',
+        'Create and publish mashups',
+        'Advanced mashup tools',
+        'Monetization options',
+        'Creator analytics dashboard',
+        'Priority upload processing',
+        'Custom creator badge',
+        'Share revenue from streams',
+        'Early access to creator features'
+      ],
+      limitations: [],
+      buttonText: currentTier === 'creator' ? 'Current Plan' : 'Upgrade to Creator',
+      isPopular: false,
+      gradient: 'linear-gradient(135deg, #8B5CF6 0%, #C084FC 100%)'
     }
   ]
 
   const handleSubscribe = (tierId) => {
     if (tierId === currentTier) return
 
-    if (tierId === 'premium') {
+    if (tierId === 'casual' || tierId === 'creator') {
       alert('Payment integration coming soon!')
       // TODO: Integrate payment system (Stripe, PayPal, etc.)
     } else {
@@ -156,7 +179,7 @@ function Subscription() {
               onClick={() => handleSubscribe(tier.id)}
               disabled={currentTier === tier.id}
               style={{
-                background: tier.isPopular ? tier.gradient : 'transparent'
+                background: tier.currentTier ? 'transparent':tier.gradient 
               }}
             >
               {tier.buttonText}
@@ -189,7 +212,13 @@ function Subscription() {
           <div className="faq-item">
             <h3 className="faq-question">Is there a free trial?</h3>
             <p className="faq-answer">
-              New users get a 14-day free trial of Premium to experience all the features. No credit card required!
+              New users get a 14-day free trial of Casual tier to experience all the features. No credit card required!
+            </p>
+          </div>
+          <div className="faq-item">
+            <h3 className="faq-question">Can creators earn money?</h3>
+            <p className="faq-answer">
+              Yes! Creator tier subscribers can monetize their mashups and uploaded songs through our revenue sharing program.
             </p>
           </div>
         </div>
