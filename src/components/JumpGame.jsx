@@ -326,7 +326,7 @@ function JumpGame({ onBack }) {
     })
 
     // Draw player
-    const playerX = state.player.currentLane * LANE_WIDTH + LANE_WIDTH / 2
+    let playerX = state.player.x
     let playerY = state.player.y
 
     // Apply jump animation
