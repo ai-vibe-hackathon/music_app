@@ -18,6 +18,12 @@ function Games({ onGameSelect }) {
       title: 'Dino Runner',
       description: 'Jump over obstacles in this endless runner! How far can you go?',
       thumbnail: '🦖'
+    },
+    {
+      id: 'jump-game',
+      title: 'Jump Rhythm',
+      description: 'Jump between lanes in rhythm! Hit blocks on beat or game over!',
+      thumbnail: '🎯'
     }
   ]
 
@@ -59,27 +65,27 @@ function Games({ onGameSelect }) {
   }
 
   return (
-    <div className="games-container">
+    <div className="games__container">
       {userProfile && (
-        <div className="user-stats-bar">
-          <div className="stat-item">
-            <span className="stat-icon">🎵</span>
-            <span className="stat-label">Listening Time:</span>
-            <span className="stat-value">{formatTime(userProfile.stats?.totalTimePlayed || 0)}</span>
+        <div className="games__user-stats-bar">
+          <div className="games__stat-item">
+            <span className="games__stat-icon">🎵</span>
+            <span className="games__stat-label">Listening Time:</span>
+            <span className="games__stat-value">{formatTime(userProfile.stats?.totalTimePlayed || 0)}</span>
           </div>
         </div>
       )}
-      <div className="games-grid">
+      <div className="games__grid">
         {games.map((game) => (
           <div
             key={game.id}
-            className="game-card"
+            className="games__card"
             onClick={() => handleGameClick(game)}
           >
-            <div className="game-thumbnail">{game.thumbnail}</div>
-            <h3 className="game-title">{game.title}</h3>
-            <p className="game-description">{game.description}</p>
-            <button className="play-btn">Play Now →</button>
+            <div className="games__card-thumbnail">{game.thumbnail}</div>
+            <h3 className="games__card-title">{game.title}</h3>
+            <p className="games__card-description">{game.description}</p>
+            <button className="games__card-play-btn">Play Now →</button>
           </div>
         ))}
       </div>

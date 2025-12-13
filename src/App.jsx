@@ -7,8 +7,10 @@ import Playlist from './pages/Playlist'
 import Profile from './pages/Profile'
 import Login from './pages/Login'
 import Subscription from './pages/Subscription'
+import Song from './pages/Song'
 import RhythmGame from './components/RhythmGame'
 import DinoGame from './components/DinoGame'
+import JumpGame from './components/JumpGame'
 import { CoinsProvider, useCoins } from './contexts/CoinsContext'
 import { FavoritesProvider } from './contexts/FavoritesContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -106,9 +108,18 @@ function AppContent() {
       return <DinoGame />
     }
 
+    if (currentPath.startsWith('/game/jump-game') || currentGame === 'jump-game') {
+      return <JumpGame onBack={handleBackToGames} />
+    }
+
     if (currentPath.startsWith('/playlist/')) {
       const playlistId = currentPath.split('/playlist/')[1]
       return <Playlist playlistId={playlistId} />
+    }
+
+    if (currentPath.startsWith('/song/')) {
+      const songId = currentPath.split('/song/')[1]
+      return <Song songId={songId} />
     }
 
     if (currentPath === '/games') {

@@ -7,7 +7,7 @@ const { Pool } = pg
 
 // Create a connection pool
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://opheleon:opheleon_dev_password@localhost:5432/opheleon_dev',
+  connectionString: process.env.DATABASE_URL || 'postgresql://opheleon:opheleon_dev_password@localhost:5433/opheleon_dev',
   max: 20, // Maximum number of clients in the pool
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,

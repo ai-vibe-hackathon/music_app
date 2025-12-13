@@ -569,13 +569,31 @@ function DinoGame() {
       animationRef.current = requestAnimationFrame(gameLoop)
       frameCount++
 
-      // Clear canvas
-      ctx.fillStyle = '#f7f7f7'
+      // Clear canvas with cyberpunk black background
+      ctx.fillStyle = '#0a0a0f'
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 
-      // Draw lanes
-      ctx.strokeStyle = '#535353'
+      // Draw cyberpunk grid pattern
+      ctx.strokeStyle = 'rgba(0, 255, 255, 0.05)'
+      ctx.lineWidth = 1
+      for (let x = 0; x < CANVAS_WIDTH; x += 40) {
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, CANVAS_HEIGHT)
+        ctx.stroke()
+      }
+      for (let y = 0; y < CANVAS_HEIGHT; y += 40) {
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(CANVAS_WIDTH, y)
+        ctx.stroke()
+      }
+
+      // Draw lanes with neon glow
+      ctx.strokeStyle = '#00FFFF'
       ctx.lineWidth = 2
+      ctx.shadowBlur = 15
+      ctx.shadowColor = '#00FFFF'
 
       // Top lane border (top)
       ctx.beginPath()
@@ -601,9 +619,11 @@ function DinoGame() {
       ctx.lineTo(CANVAS_WIDTH, 325)
       ctx.stroke()
 
-      // Draw lane dividers (dashed lines)
+      // Draw lane dividers (dashed lines with magenta)
       ctx.setLineDash([10, 10])
-      ctx.strokeStyle = '#999'
+      ctx.strokeStyle = '#FF00FF'
+      ctx.shadowColor = '#FF00FF'
+      ctx.shadowBlur = 10
       ctx.lineWidth = 1
 
       // Top-Middle divider
@@ -619,15 +639,22 @@ function DinoGame() {
       ctx.stroke()
 
       ctx.setLineDash([])
+      ctx.shadowBlur = 0
 
       if (!gameStarted) {
-        // Show start message
-        ctx.fillStyle = '#535353'
-        ctx.font = '20px monospace'
+        // Show start message with cyberpunk styling
+        ctx.fillStyle = '#00FFFF'
+        ctx.shadowBlur = 20
+        ctx.shadowColor = '#00FFFF'
+        ctx.font = 'bold 24px Orbitron, monospace'
         ctx.textAlign = 'center'
         ctx.fillText('Press SPACE to Start', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20)
-        ctx.font = '16px monospace'
-        ctx.fillText('Use UP/DOWN arrows to switch lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 10)
+        ctx.fillStyle = '#FF00FF'
+        ctx.shadowColor = '#FF00FF'
+        ctx.shadowBlur = 15
+        ctx.font = '18px Orbitron, monospace'
+        ctx.fillText('Use UP/DOWN arrows to switch lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 15)
+        ctx.shadowBlur = 0
       }
 
       if (gameStarted && !gameOver) {
@@ -692,32 +719,42 @@ function DinoGame() {
         }
       }
 
-      // Draw dino
+      // Draw dino with neon glow
       const dinoY = LANE_Y_POSITIONS[gameState.dino.lane]
-      ctx.fillStyle = '#535353'
 
-      // Dino body
+      // Dino body with cyan neon glow
+      ctx.fillStyle = '#00FFFF'
+      ctx.shadowBlur = 20
+      ctx.shadowColor = '#00FFFF'
       ctx.fillRect(gameState.dino.x, dinoY, gameState.dino.width, gameState.dino.height)
 
-      // Dino eye
-      ctx.fillStyle = '#fff'
+      // Dino eye with bright neon green
+      ctx.fillStyle = '#00FF9D'
+      ctx.shadowBlur = 15
+      ctx.shadowColor = '#00FF9D'
       ctx.fillRect(gameState.dino.x + 30, dinoY + 10, 5, 5)
 
-      // Dino legs (simple animation)
+      // Dino legs (simple animation) with cyan
       const legOffset = frameCount % 20 < 10 ? 0 : 5
-      ctx.fillStyle = '#535353'
+      ctx.fillStyle = '#00FFFF'
+      ctx.shadowBlur = 15
+      ctx.shadowColor = '#00FFFF'
       ctx.fillRect(gameState.dino.x + 10, dinoY + gameState.dino.height, 8, 10 + legOffset)
       ctx.fillRect(gameState.dino.x + 25, dinoY + gameState.dino.height, 8, 10 - legOffset)
 
-      // Draw obstacles
+      ctx.shadowBlur = 0
+
+      // Draw obstacles with magenta neon glow
       gameState.obstacles.forEach(obstacle => {
         const obstacleY = LANE_Y_POSITIONS[obstacle.lane]
-        ctx.fillStyle = '#535353'
-        // Draw simple rectangle obstacle
+        ctx.fillStyle = '#FF00FF'
+        ctx.shadowBlur = 20
+        ctx.shadowColor = '#FF00FF'
         ctx.fillRect(obstacle.x, obstacleY, obstacle.width, obstacle.height)
       })
+      ctx.shadowBlur = 0
 
-      // Draw lane indicators for upcoming beats
+      // Draw lane indicators for upcoming beats with neon green
       if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current && gameStarted && !gameOver) {
         const currentTime = audioRef.current.currentTime
         const INDICATOR_WINDOW = 3.0 // Show indicators for beats within 3 seconds
@@ -733,8 +770,10 @@ function DinoGame() {
             const proximity = 1 - (timeUntilBeat / INDICATOR_WINDOW)
             const opacity = 0.3 + (proximity * 0.7)
 
-            // Draw indicator line at the beat position
-            ctx.strokeStyle = `rgba(167, 139, 250, ${opacity})`
+            // Draw indicator line with neon green
+            ctx.strokeStyle = `rgba(0, 255, 157, ${opacity})`
+            ctx.shadowBlur = 15
+            ctx.shadowColor = '#00FF9D'
             ctx.lineWidth = 3
             ctx.setLineDash([5, 5])
             ctx.beginPath()
@@ -742,32 +781,46 @@ function DinoGame() {
             ctx.lineTo(indicatorX, 250)
             ctx.stroke()
             ctx.setLineDash([])
+            ctx.shadowBlur = 0
 
             // Draw "SWITCH!" text when very close (< 0.5 seconds)
             if (timeUntilBeat < 0.5) {
-              ctx.fillStyle = `rgba(167, 139, 250, ${opacity})`
-              ctx.font = 'bold 16px monospace'
+              ctx.fillStyle = `rgba(0, 255, 157, ${opacity})`
+              ctx.shadowBlur = 20
+              ctx.shadowColor = '#00FF9D'
+              ctx.font = 'bold 18px Orbitron, monospace'
               ctx.textAlign = 'center'
               ctx.fillText('SWITCH!', indicatorX, 30)
+              ctx.shadowBlur = 0
             }
           }
         })
       }
 
-      // Draw score
-      ctx.fillStyle = '#535353'
-      ctx.font = '20px monospace'
+      // Draw score with cyan neon
+      ctx.fillStyle = '#00FFFF'
+      ctx.shadowBlur = 15
+      ctx.shadowColor = '#00FFFF'
+      ctx.font = 'bold 24px Orbitron, monospace'
       ctx.textAlign = 'right'
       ctx.fillText(`HI ${highScore.toString().padStart(5, '0')} ${score.toString().padStart(5, '0')}`, CANVAS_WIDTH - 20, 30)
 
-      // Game over message
+      ctx.shadowBlur = 0
+
+      // Game over message with cyberpunk styling
       if (gameOver) {
-        ctx.fillStyle = '#535353'
-        ctx.font = '30px monospace'
+        ctx.fillStyle = '#FF00FF'
+        ctx.shadowBlur = 30
+        ctx.shadowColor = '#FF00FF'
+        ctx.font = 'bold 36px Orbitron, monospace'
         ctx.textAlign = 'center'
         ctx.fillText('GAME OVER', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)
-        ctx.font = '16px monospace'
-        ctx.fillText('Press SPACE or Click to Restart', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 30)
+        ctx.fillStyle = '#00FFFF'
+        ctx.shadowColor = '#00FFFF'
+        ctx.shadowBlur = 20
+        ctx.font = 'bold 18px Orbitron, monospace'
+        ctx.fillText('Press SPACE or Click to Restart', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 40)
+        ctx.shadowBlur = 0
       }
     }
 
@@ -863,6 +916,53 @@ function DinoGame() {
           </div>
 
           <div className="dino-game-section">
+            {/* Game Content Wrapper */}
+            <div className="game-content-wrapper">
+              <div className="dino-game-wrapper">
+                <canvas
+                  ref={canvasRef}
+                  width={CANVAS_WIDTH}
+                  height={CANVAS_HEIGHT}
+                  className="dino-canvas"
+                />
+                {countdown !== null && (
+                  <div className="countdown-overlay">
+                    <div className="countdown-number">
+                      {countdown === 0 ? 'GO!' : countdown}
+                    </div>
+                  </div>
+                )}
+                {gameOver && (
+                  <div className="game-over-overlay">
+                    <button
+                      onClick={() => {
+                        setGameStarted(true)
+                        // Trigger reset through a custom event or direct call
+                        if (audioRef.current) {
+                          audioRef.current.currentTime = 0
+                          audioRef.current.play()
+                          setIsPlaying(true)
+                        }
+                        setGameOver(false)
+                        setScore(0)
+                    spawnedBeatsRef.current.clear()
+                    gameStateRef.current.dino.lane = 0
+                    gameStateRef.current.obstacles = []
+                    gameStateRef.current.score = 0
+                    gameStateRef.current.gameSpeed = 5
+                  }}
+                  className="reset-btn"
+                >
+                  🔄 Restart Game
+                </button>
+              </div>
+            )}
+
+              <div className="dino-instructions">
+                <p>Press <strong>UP/DOWN</strong> arrows to {gameOver ? 'restart and ' : ''}switch lanes • Press <strong>SPACE</strong> to {gameOver ? 'restart' : 'start'}</p>
+              </div>
+            </div>
+
             {/* Leaderboard */}
             {leaderboard.length > 0 && (
               <div className="leaderboard">
@@ -881,63 +981,21 @@ function DinoGame() {
                 </div>
               </div>
             )}
+          </div>
 
-            <div className="dino-game-wrapper">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_WIDTH}
-              height={CANVAS_HEIGHT}
-              className="dino-canvas"
+          {audioFile && (
+            <audio
+              ref={audioRef}
+              src={audioFile}
+              crossOrigin="anonymous"
+              loop
+              onError={(e) => {
+                console.error('Audio playback error:', e)
+              }}
             />
-            {countdown !== null && (
-              <div className="countdown-overlay">
-                <div className="countdown-number">
-                  {countdown === 0 ? 'GO!' : countdown}
-                </div>
-              </div>
-            )}
-            {gameOver && (
-              <div className="game-over-overlay">
-                <button
-                  onClick={() => {
-                    setGameStarted(true)
-                    // Trigger reset through a custom event or direct call
-                    if (audioRef.current) {
-                      audioRef.current.currentTime = 0
-                      audioRef.current.play()
-                      setIsPlaying(true)
-                    }
-                    setGameOver(false)
-                    setScore(0)
-                    spawnedBeatsRef.current.clear()
-                    gameStateRef.current.dino.lane = 0
-                    gameStateRef.current.obstacles = []
-                    gameStateRef.current.score = 0
-                    gameStateRef.current.gameSpeed = 5
-                  }}
-                  className="reset-btn"
-                >
-                  🔄 Restart Game
-                </button>
-              </div>
-            )}
-          </div>
-          </div>
-          <div className="dino-instructions">
-            <p>Press <strong>UP/DOWN</strong> arrows to {gameOver ? 'restart and ' : ''}switch lanes • Press <strong>SPACE</strong> to {gameOver ? 'restart' : 'start'}</p>
-          </div>
-
-          <audio
-            ref={audioRef}
-            src={audioFile}
-            crossOrigin="anonymous"
-            loop
-            onError={(e) => {
-              console.error('Audio playback error:', e)
-              alert('Failed to play audio file')
-            }}
-          />
-        </>
+          )}
+        </div>
+      </>
       )}
     </div>
   )

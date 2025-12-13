@@ -166,13 +166,13 @@ router.get('/all/:userId?', async (req, res) => {
 
       // User's Favorite Playlists (if userId provided)
       userId ? query(
-        `SELECT p.*, COUNT(ps.song_id) as song_count
+        `SELECT p.*, COUNT(ps.song_id) as song_count, MAX(ufp.favorited_at) as favorited_at
          FROM playlists p
-         INNER JOIN user_favorites uf ON p.id = uf.playlist_id
+         INNER JOIN user_favorite_playlists ufp ON p.id = ufp.playlist_id
          LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
-         WHERE uf.user_id = $1
+         WHERE ufp.user_id = $1
          GROUP BY p.id
-         ORDER BY uf.created_at DESC
+         ORDER BY MAX(ufp.favorited_at) DESC
          LIMIT 20`,
         [userId]
       ) : Promise.resolve({ rows: [] })

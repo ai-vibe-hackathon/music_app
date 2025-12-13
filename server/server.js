@@ -1,14 +1,13 @@
 import express from 'express'
 import cors from 'cors'
-// Use mock auth until jsonwebtoken is installed
-import authRoutes from './routes/auth-mock.js'
-// Use mock routes until pg package is installed
-import userRoutes from './routes/users-mock.js'
-import homeRoutes from './routes/home-mock.js'
-import playlistsRoutes from './routes/playlists-mock.js'
-import songsRoutes from './routes/songs-mock.js'
-// Use YouTube routes (mock mode due to network restrictions)
-import youtubeRoutes from './routes/youtube.js'
+// Use real database routes with PostgreSQL
+import authRoutes from './routes/auth.js'
+import userRoutes from './routes/users.js'
+import homeRoutes from './routes/home.js'
+import playlistsRoutes from './routes/playlists.js'
+import songsRoutes from './routes/songs.js'
+// Use mock YouTube routes (youtube-dl-exec package not installed)
+import youtubeRoutes from './routes/youtube-mock.js'
 
 const app = express()
 const PORT = 3002
@@ -65,11 +64,11 @@ app.use('/', youtubeRoutes)
 
 // Health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Server is running with YouTube features enabled' })
+  res.json({ status: 'ok', message: 'Server is running with PostgreSQL database connected' })
 })
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`)
   console.log(`Test it: http://localhost:${PORT}/health`)
-  console.log('YouTube features enabled for rhythm games')
+  console.log('PostgreSQL database connected')
 })

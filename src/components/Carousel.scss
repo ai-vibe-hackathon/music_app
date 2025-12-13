@@ -245,7 +245,7 @@
 }
 
 /* Song Items */
-.song-item {
+.carousel-song-item {
   min-width: 180px;
   background: transparent !important;
   border: none !important;
@@ -268,20 +268,20 @@
   }
 }
 
-.song-item:hover {
+.carousel-song-item:hover {
   transform: translateY(-4px);
   background: rgba(255, 255, 255, 0.05) !important;
 }
 
-.song-item-large {
+.carousel-song-item-large {
   min-width: 200px;
 }
 
-.song-item-small {
+.carousel-song-item-small {
   min-width: 160px;
 }
 
-.song-cover {
+.carousel-song-cover {
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
@@ -290,7 +290,7 @@
   box-shadow: none;
 }
 
-.song-info {
+.carousel-song-info {
   text-align: left;
   margin-top: 0;
   padding: 0;
@@ -298,7 +298,7 @@
   border: none;
 }
 
-.song-name {
+.carousel-song-name {
   font-size: 0.95rem;
   font-weight: 700;
   color: #ffffff;
@@ -311,15 +311,15 @@
   line-height: 1.4;
 }
 
-.song-item-large .song-name {
+.carousel-song-item-large .carousel-song-name {
   font-size: 1rem;
 }
 
-.song-item-small .song-name {
+.carousel-song-item-small .carousel-song-name {
   font-size: 0.9rem;
 }
 
-.song-artist {
+.carousel-song-artist {
   font-size: 0.875rem;
   color: #a7a7a7;
   margin-bottom: 0;
@@ -329,16 +329,16 @@
   font-weight: 400;
 }
 
-.song-item-large .song-artist {
+.carousel-song-item-large .carousel-song-artist {
   font-size: 0.9rem;
 }
 
-.song-item-small .song-artist {
+.carousel-song-item-small .carousel-song-artist {
   font-size: 0.8rem;
 }
 
 /* Artist Items */
-.artist-item {
+.carousel-artist-item {
   min-width: 200px;
   text-align: center;
   background: #000000 !important;
@@ -354,21 +354,21 @@
   }
 }
 
-.artist-item:hover {
+.carousel-artist-item:hover {
   transform: translateY(-8px) scale(1.02);
   background: #000000 !important;
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5) !important;
 }
 
-.artist-item-large {
+.carousel-artist-item-large {
   min-width: 260px;
 }
 
-.artist-item-small {
+.carousel-artist-item-small {
   min-width: 160px;
 }
 
-.artist-avatar {
+.carousel-artist-avatar {
   width: 160px;
   height: 160px;
   margin: 0 auto 20px;
@@ -388,7 +388,7 @@
   }
 }
 
-.artist-image {
+.carousel-artist-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -397,41 +397,41 @@
   transition: all 0.4s ease;
 }
 
-.artist-icon {
+.carousel-artist-icon {
   font-size: 4rem;
   text-align: center;
   line-height: 1;
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', 'Android Emoji', sans-serif;
 }
 
-.carousel-item:hover .artist-avatar {
+.carousel-carousel-item:hover .carousel-artist-avatar {
   transform: none;
   box-shadow: none;
   border: none;
 }
 
-.carousel-item:hover .artist-image {
+.carousel-item:hover .carousel-artist-image {
   filter: grayscale(100%);
   transform: scale(1.05);
 }
 
-.artist-item-large .artist-avatar {
+.carousel-artist-item-large .carousel-artist-avatar {
   width: 200px;
   height: 200px;
   margin-bottom: 24px;
 }
 
-.artist-item-small .artist-avatar {
+.carousel-artist-item-small .carousel-artist-avatar {
   width: 120px;
   height: 120px;
   margin-bottom: 16px;
 }
 
-.artist-info {
+.carousel-artist-info {
   text-align: center;
 }
 
-.artist-name {
+.carousel-carousel-artist-name {
   font-size: 1.4rem;
   font-weight: 700;
   color: #ffffff;

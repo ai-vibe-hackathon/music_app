@@ -45,13 +45,13 @@ function Carousel({ title, items, type = 'song', onItemClick, size = 'normal' })
         return (
           <div
             key={item.id}
-            className={`carousel-item song-item song-item-${size}`}
+            className={`carousel-item carousel-song-item carousel-song-item-${size}`}
             onClick={() => onItemClick && onItemClick(item)}
           >
-            {item.image && <img src={item.image} alt={item.title} className="song-cover" />}
-            <div className="song-info">
-              <h3 className="song-name">{item.title}</h3>
-              <p className="song-artist">{item.artist}</p>
+            {item.image && <img src={item.image} alt={item.title} className="carousel-song-cover" />}
+            <div className="carousel-song-info">
+              <h3 className="carousel-song-name">{item.title}</h3>
+              <p className="carousel-song-artist">{item.artist}</p>
             </div>
           </div>
         )
@@ -60,19 +60,19 @@ function Carousel({ title, items, type = 'song', onItemClick, size = 'normal' })
         return (
           <div
             key={item.id}
-            className={`carousel-item artist-item artist-item-${size}`}
+            className={`carousel-item carousel-artist-item carousel-artist-item-${size}`}
             onClick={() => onItemClick && onItemClick(item)}
           >
-            <div className="artist-avatar">
+            <div className="carousel-artist-avatar">
               {item.image ? (
-                <img src={item.image} alt={item.name} className="artist-image" />
+                <img src={item.image} alt={item.name} className="carousel-artist-image" />
               ) : (
-                <span className="artist-icon">{item.icon}</span>
+                <span className="carousel-artist-icon">{item.icon}</span>
               )}
             </div>
-            <div className="artist-info">
-              <h3 className="artist-name">{item.name}</h3>
-              <p className="artist-label">Artist</p>
+            <div className="carousel-artist-info">
+              <h3 className="carousel-artist-name">{item.name}</h3>
+              <p className="carousel-artist-label">Artist</p>
             </div>
           </div>
         )

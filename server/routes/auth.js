@@ -23,14 +23,17 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-jwt-secret-change-this-in-pro
 // Login endpoint
 router.post('/login', async (req, res) => {
   try {
-    const { username } = req.body
+    const { username, email } = req.body
 
-    if (!username) {
-      return res.status(400).json({ error: 'Username is required' })
+    if (!username && !email) {
+      return res.status(400).json({ error: 'Username or email is required' })
     }
 
-    // Find user by username (case-insensitive)
-    const user = users.find(u => u.username.toLowerCase() === username.toLowerCase())
+    // Find user by username or email (case-insensitive)
+    const user = users.find(u =>
+      (username && u.username.toLowerCase() === username.toLowerCase()) ||
+      (email && u.email.toLowerCase() === email.toLowerCase())
+    )
 
     if (!user) {
       return res.status(404).json({ error: 'User not found' })

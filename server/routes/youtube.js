@@ -2,6 +2,11 @@ import express from 'express'
 import youtubedl from 'youtube-dl-exec'
 import https from 'https'
 import http from 'http'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 const router = express.Router()
 
@@ -116,11 +121,21 @@ router.get('/audio', async (req, res) => {
       }
     })
   } catch (error) {
-    console.error('Error streaming audio:', error)
-    console.log('Note: Using mock audio stream (network permissions restrict YouTube access)')
+    console.error('Error streaming audio:', error.message)
+    console.log('Note: Falling back to test audio (YouTube fetch failed)')
     // Fallback to mock audio file when YouTube fetching fails
+    // Serve directly instead of redirecting to avoid audio element issues
     if (!res.headersSent) {
-      res.redirect('/static/test-audio.mp3')
+      try {
+        const audioPath = path.join(__dirname, '..', 'public', 'test-audio.mp3')
+        res.setHeader('Content-Type', 'audio/mpeg')
+        res.setHeader('Accept-Ranges', 'bytes')
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        res.sendFile(audioPath)
+      } catch (fileError) {
+        console.error('Error sending fallback audio:', fileError)
+        res.status(500).json({ error: 'Failed to stream audio' })
+      }
     }
   }
 })

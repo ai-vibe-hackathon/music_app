@@ -1,4 +1,9 @@
 import express from 'express'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 const router = express.Router()
 
@@ -28,8 +33,19 @@ router.get('/audio', async (req, res) => {
     return res.status(400).json({ error: 'URL parameter is required' })
   }
 
-  // Redirect to local test audio file
-  res.redirect('/static/test-audio.mp3')
+  // Serve the test audio file directly instead of redirecting
+  const audioPath = path.join(__dirname, '..', 'public', 'test-audio.mp3')
+
+  res.setHeader('Content-Type', 'audio/mpeg')
+  res.setHeader('Accept-Ranges', 'bytes')
+  res.setHeader('Access-Control-Allow-Origin', '*')
+
+  res.sendFile(audioPath, (err) => {
+    if (err) {
+      console.error('Error sending audio file:', err)
+      res.status(500).json({ error: 'Failed to load audio file' })
+    }
+  })
 })
 
 // Mock generate notes endpoint

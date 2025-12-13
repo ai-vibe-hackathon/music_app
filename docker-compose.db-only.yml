@@ -1,0 +1,22 @@
+services:
+  database:
+    image: postgres:16-alpine
+    container_name: opheleon-database-standalone
+    ports:
+      - "5433:5432"
+    restart: unless-stopped
+    volumes:
+      - postgres-data-standalone:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=opheleon
+      - POSTGRES_PASSWORD=opheleon_dev_password
+      - POSTGRES_DB=opheleon_dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opheleon"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data-standalone:
+    driver: local

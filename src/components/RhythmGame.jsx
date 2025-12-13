@@ -166,13 +166,13 @@ function RhythmGame() {
     return leaderboardData.slice(0, 5)
   }
 
-  const GAME_HEIGHT = 600
-  const GAME_WIDTH = 337.5  // 600 * 9/16 for 9:16 aspect ratio
+  const GAME_HEIGHT = 700
+  const GAME_WIDTH = 393.75  // 700 * 9/16 for 9:16 aspect ratio
   const LANE_WIDTH = GAME_WIDTH / 3
   const HIT_LINE_Y = GAME_HEIGHT - 60
   const NOTE_HEIGHT = 15
   const FALL_TIME = 3 // seconds it takes for note to fall from top to hit line
-  const NOTE_SPEED = (HIT_LINE_Y / (FALL_TIME * 60)) // Calculate speed to match fall time (assuming 60fps)
+  const NOTE_SPEED = HIT_LINE_Y / FALL_TIME // pixels per second (not per frame)
   const HIT_THRESHOLD = 25
 
   // Create hit effect particles
@@ -201,29 +201,6 @@ function RhythmGame() {
     // Show hit text
     setHitText({ lane, opacity: 1 })
     setTimeout(() => setHitText(null), 300)
-  }
-
-  const handleFileUpload = (event) => {
-    const file = event.target.files[0]
-    if (file && file.type.startsWith('audio/')) {
-      // Stop current audio if playing
-      if (audioRef.current) {
-        audioRef.current.pause()
-        audioRef.current.currentTime = 0
-      }
-
-      const url = URL.createObjectURL(file)
-      setAudioFile(url)
-      setFileName(file.name)
-      setScore(0)
-      setNotes([])
-      notesRef.current = []
-      setIsPlaying(false)
-      setShowSongSelection(false)
-      setCombo(0)
-      setMultiplier(1)
-      comboRef.current = 0
-    }
   }
 
   const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
@@ -295,7 +272,7 @@ function RhythmGame() {
       const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(url)}`
       setAudioFile(audioUrl)
       setFileName(nameOverride || `${info.title} - ${info.author}`)
-      setDuration(info.duration) // Set duration from info
+      setDuration(info.duration || 30) // Set duration from info or default to 30s for mock
       setScore(0)
 
       // Use AI-generated notes if available, otherwise fall back to beat detection
@@ -328,8 +305,10 @@ function RhythmGame() {
       setLoadingProgress('')
       setIsLoadingYoutube(false)
 
-      // Start countdown and auto-play
-      startCountdown()
+      // Wait a bit for the audio element to be created and source to start loading
+      setTimeout(() => {
+        startCountdown()
+      }, 500)
 
     } catch (error) {
       console.error('YouTube load failed:', error);
@@ -353,8 +332,30 @@ function RhythmGame() {
 
     if (countdown === 0) {
       // Start playing
-      if (audioRef.current) {
-        audioRef.current.play()
+      if (audioRef.current && audioFile) {
+        // Wait for audio to be ready before playing
+        const attemptPlay = () => {
+          if (audioRef.current) {
+            // Check if audio has loaded enough to play
+            if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA or higher
+              audioRef.current.play().catch(error => {
+                console.error('Failed to play audio:', error)
+                // Retry one more time after a short delay
+                setTimeout(() => {
+                  if (audioRef.current && audioRef.current.readyState >= 2) {
+                    audioRef.current.play().catch(e => console.error('Retry failed:', e))
+                  }
+                }, 200)
+              })
+            } else {
+              // Audio not ready yet, wait a bit and try again
+              console.log('Audio not ready, waiting...')
+              setTimeout(attemptPlay, 100)
+            }
+          }
+        }
+
+        attemptPlay()
         setIsPlaying(true)
         if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
           audioContextRef.current.resume()
@@ -369,7 +370,7 @@ function RhythmGame() {
     }, 1000)
 
     return () => clearTimeout(timer)
-  }, [countdown])
+  }, [countdown, audioFile])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -767,9 +768,14 @@ function RhythmGame() {
     if (!canvas) return
 
     const ctx = canvas.getContext('2d')
+    let lastTime = performance.now()
 
-    const drawGame = () => {
+    const drawGame = (currentTime) => {
       gameAnimationRef.current = requestAnimationFrame(drawGame)
+
+      // Calculate delta time in seconds
+      const deltaTime = (currentTime - lastTime) / 1000
+      lastTime = currentTime
 
       // Clear canvas to transparent instead of black background
       ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT)
@@ -832,10 +838,10 @@ function RhythmGame() {
       const audio = audioRef.current
       const isPlaying = audio && !audio.paused
 
-      if (isPlaying) {
+      if (isPlaying && deltaTime > 0) {
         notesRef.current.forEach(note => {
           if (!note.hit) {
-            note.y += NOTE_SPEED
+            note.y += NOTE_SPEED * deltaTime // Apply delta time for consistent speed
           }
         })
 
@@ -892,12 +898,12 @@ function RhythmGame() {
       })
 
       // Update and draw hit effects
-      if (isPlaying) {
+      if (isPlaying && deltaTime > 0) {
         hitEffectsRef.current.forEach(particle => {
-          particle.x += particle.vx
-          particle.y += particle.vy
-          particle.vy += 0.2 // gravity
-          particle.life -= 0.02
+          particle.x += particle.vx * deltaTime * 60 // Scale velocity for deltaTime
+          particle.y += particle.vy * deltaTime * 60
+          particle.vy += 0.2 * deltaTime * 60 // gravity scaled for deltaTime
+          particle.life -= 0.02 * deltaTime * 60 // life decay scaled for deltaTime
         })
 
         // Remove dead particles
@@ -1078,23 +1084,6 @@ function RhythmGame() {
     }
   }, [score])
 
-  const handlePlay = () => {
-    if (audioRef.current) {
-      audioRef.current.play()
-      setIsPlaying(true)
-      if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
-        audioContextRef.current.resume()
-      }
-    }
-  }
-
-  const handlePause = () => {
-    if (audioRef.current) {
-      audioRef.current.pause()
-      setIsPlaying(false)
-    }
-  }
-
   const handleStop = () => {
     if (audioRef.current) {
       // Award coins based on score before resetting
@@ -1222,25 +1211,6 @@ function RhythmGame() {
             </div>
           </div>
 
-          <div className="player-section">
-          <audio ref={audioRef} src={audioFile} crossOrigin="anonymous" />
-
-          <div className="scrubber-container">
-            <input
-              type="range"
-              min="0"
-              max={duration || 0}
-              value={currentTime}
-              onChange={handleScrub}
-              className="scrubber"
-            />
-            <div className="time-display">
-              <span>{formatTime(currentTime)}</span>
-              <span>{formatTime(duration)}</span>
-            </div>
-          </div>
-
-
           <div className="game-section">
             <canvas
               ref={canvasRef}
@@ -1335,6 +1305,53 @@ function RhythmGame() {
                 height={GAME_HEIGHT}
                 className="game-canvas"
               />
+            </div>
+          </div>
+
+          <div className="player-section">
+          {audioFile && (
+            <audio
+              ref={audioRef}
+              src={audioFile}
+              crossOrigin="anonymous"
+              preload="auto"
+              onError={(e) => {
+                console.error('Audio error event:', e)
+                console.error('Audio error details:', {
+                  src: audioRef.current?.src,
+                  error: audioRef.current?.error,
+                  networkState: audioRef.current?.networkState,
+                  readyState: audioRef.current?.readyState
+                })
+                if (audioRef.current?.error) {
+                  console.error('Media error code:', audioRef.current.error.code)
+                  console.error('Media error message:', audioRef.current.error.message)
+                }
+              }}
+              onCanPlay={() => {
+                console.log('Audio can play - readyState:', audioRef.current?.readyState)
+              }}
+              onLoadStart={() => {
+                console.log('Audio load started:', audioFile)
+              }}
+              onLoadedData={() => {
+                console.log('Audio data loaded')
+              }}
+            />
+          )}
+
+          <div className="scrubber-container">
+            <input
+              type="range"
+              min="0"
+              max={duration || 0}
+              value={currentTime}
+              onChange={handleScrub}
+              className="scrubber"
+            />
+            <div className="time-display">
+              <span>{formatTime(currentTime)}</span>
+              <span>{formatTime(duration)}</span>
             </div>
           </div>
         </div>

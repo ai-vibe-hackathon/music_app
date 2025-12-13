@@ -93,8 +93,9 @@ function Home() {
   }, [user?.id])
 
   const handleSongClick = (song) => {
-    // Songs are just displayed, no action on click
-    console.log('Song clicked:', song)
+    // Navigate to song page using the database song ID
+    window.history.pushState({}, '', `/song/${song.id}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   const handlePlaylistClick = (playlist) => {
