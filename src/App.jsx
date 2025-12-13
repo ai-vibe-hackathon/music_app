@@ -2,12 +2,15 @@ import { useState, useEffect } from 'react'
 import './App.scss'
 import Home from './pages/Home'
 import Games from './pages/Games'
+import Discover from './pages/Discover'
 import Playlists from './pages/Playlists'
 import Playlist from './pages/Playlist'
 import Profile from './pages/Profile'
+import Social from './pages/Social'
 import Login from './pages/Login'
 import Subscription from './pages/Subscription'
 import Song from './pages/Song'
+import Mashup from './pages/Mashup'
 import RhythmGame from './components/RhythmGame'
 import DinoGame from './components/DinoGame'
 import JumpGame from './components/JumpGame'
@@ -67,7 +70,7 @@ function AppContent() {
 
   const handlePlaylistsClick = () => {
     setCurrentGame(null)
-    navigate('/playlists')
+    navigate('/discover')
   }
 
   const handleProfileClick = () => {
@@ -78,6 +81,16 @@ function AppContent() {
   const handleSubscriptionClick = () => {
     setCurrentGame(null)
     navigate('/subscription')
+  }
+
+  const handleMashupClick = () => {
+    setCurrentGame(null)
+    navigate('/mashup')
+  }
+
+  const handleSocialClick = () => {
+    setCurrentGame(null)
+    navigate('/social')
   }
 
   const handleLogout = () => {
@@ -122,8 +135,25 @@ function AppContent() {
       return <Song songId={songId} />
     }
 
+    if (currentPath.startsWith('/profile/')) {
+      const userId = currentPath.split('/profile/')[1]
+      return <Profile userId={userId} />
+    }
+
+    if (currentPath === '/mashup') {
+      return <Mashup />
+    }
+
+    if (currentPath === '/social') {
+      return <Social />
+    }
+
     if (currentPath === '/games') {
       return <Games onGameSelect={handleGameSelect} />
+    }
+
+    if (currentPath === '/discover') {
+      return <Discover />
     }
 
     if (currentPath === '/playlists') {
@@ -145,10 +175,13 @@ function AppContent() {
   const isGamePage = currentPath.startsWith('/game/')
   const isHomePage = currentPath === '/' || currentPath === ''
   const isGamesPage = currentPath === '/games'
+  const isDiscoverPage = currentPath === '/discover'
   const isPlaylistsPage = currentPath === '/playlists'
   const isPlaylistPage = currentPath.startsWith('/playlist/')
   const isProfilePage = currentPath === '/profile'
   const isSubscriptionPage = currentPath === '/subscription'
+  const isMashupPage = currentPath === '/mashup'
+  const isSocialPage = currentPath === '/social'
 
   // Don't show navbar on login page
   if (!isAuthenticated) {
@@ -176,7 +209,7 @@ function AppContent() {
             )}
             {isPlaylistPage && (
               <button onClick={handlePlaylistsClick} className="nav-link">
-                ← Back to Playlists
+                ← Back to Discover
               </button>
             )}
             {!isGamePage && !isPlaylistPage && (
@@ -189,15 +222,27 @@ function AppContent() {
                 </button>
                 <button
                   onClick={handlePlaylistsClick}
-                  className={`nav-link ${isPlaylistsPage ? 'active' : ''}`}
+                  className={`nav-link ${isDiscoverPage ? 'active' : ''}`}
                 >
-                  Playlists
+                  Discover
                 </button>
                 <button
                   onClick={handleGamesClick}
                   className={`nav-link ${isGamesPage ? 'active' : ''}`}
                 >
                   Games
+                </button>
+                <button
+                  onClick={handleMashupClick}
+                  className={`nav-link ${isMashupPage ? 'active' : ''}`}
+                >
+                  Mashup
+                </button>
+                <button
+                  onClick={handleSocialClick}
+                  className={`nav-link ${isSocialPage ? 'active' : ''}`}
+                >
+                  Social
                 </button>
                 <button
                   onClick={handleProfileClick}

@@ -6,8 +6,10 @@ import userRoutes from './routes/users.js'
 import homeRoutes from './routes/home.js'
 import playlistsRoutes from './routes/playlists.js'
 import songsRoutes from './routes/songs.js'
-// Use mock YouTube routes (youtube-dl-exec package not installed)
-import youtubeRoutes from './routes/youtube-mock.js'
+import artistsRoutes from './routes/artists.js'
+import mashupRoutes from './routes/mashup.js'
+// Use real YouTube routes with play-dl for streaming actual videos
+import youtubeRoutes from './routes/youtube-real.js'
 
 const app = express()
 const PORT = 3002
@@ -44,6 +46,9 @@ app.use(express.json())
 // Serve static files from public directory
 app.use('/static', express.static('public'))
 
+// Serve uploaded audio files
+app.use('/uploads', express.static('uploads'))
+
 // Auth routes
 app.use('/api/auth', authRoutes)
 
@@ -58,6 +63,12 @@ app.use('/api/playlists', playlistsRoutes)
 
 // Songs routes
 app.use('/api/songs', songsRoutes)
+
+// Artists routes
+app.use('/api/artists', artistsRoutes)
+
+// Mashup routes
+app.use('/api/mashup', mashupRoutes)
 
 // YouTube routes (for rhythm game features)
 app.use('/', youtubeRoutes)

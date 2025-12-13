@@ -1,0 +1,132 @@
+import express from 'express'
+import { query } from '../db.js'
+
+const router = express.Router()
+
+// Get all artists
+router.get('/', async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT a.*, COUNT(DISTINCT s.id) as song_count
+       FROM artists a
+       LEFT JOIN songs s ON a.id = s.artist_id
+       GROUP BY a.id
+       ORDER BY a.name ASC`,
+      []
+    )
+    res.json(result.rows)
+  } catch (error) {
+    console.error('Error fetching artists:', error)
+    res.status(500).json({ error: 'Failed to fetch artists' })
+  }
+})
+
+// Get artist by id
+router.get('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const result = await query(
+      `SELECT a.*, COUNT(DISTINCT s.id) as song_count
+       FROM artists a
+       LEFT JOIN songs s ON a.id = s.artist_id
+       WHERE a.id = $1
+       GROUP BY a.id`,
+      [id]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Artist not found' })
+    }
+
+    res.json(result.rows[0])
+  } catch (error) {
+    console.error('Error fetching artist:', error)
+    res.status(500).json({ error: 'Failed to fetch artist' })
+  }
+})
+
+// Get artists followed by a user
+router.get('/followed/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params
+    const result = await query(
+      `SELECT a.*, COUNT(DISTINCT s.id) as song_count, ufa.followed_at
+       FROM artists a
+       INNER JOIN user_followed_artists ufa ON a.id = ufa.artist_id
+       LEFT JOIN songs s ON a.id = s.artist_id
+       WHERE ufa.user_id = $1
+       GROUP BY a.id, ufa.followed_at
+       ORDER BY ufa.followed_at DESC`,
+      [userId]
+    )
+    res.json(result.rows)
+  } catch (error) {
+    console.error('Error fetching followed artists:', error)
+    res.status(500).json({ error: 'Failed to fetch followed artists' })
+  }
+})
+
+// Follow an artist
+router.post('/follow', async (req, res) => {
+  try {
+    const { userId, artistId } = req.body
+
+    if (!userId || !artistId) {
+      return res.status(400).json({ error: 'userId and artistId are required' })
+    }
+
+    await query(
+      `INSERT INTO user_followed_artists (user_id, artist_id, followed_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id, artist_id) DO NOTHING`,
+      [userId, artistId]
+    )
+
+    res.json({ success: true, message: 'Artist followed successfully' })
+  } catch (error) {
+    console.error('Error following artist:', error)
+    res.status(500).json({ error: 'Failed to follow artist' })
+  }
+})
+
+// Unfollow an artist
+router.delete('/follow', async (req, res) => {
+  try {
+    const { userId, artistId } = req.body
+
+    if (!userId || !artistId) {
+      return res.status(400).json({ error: 'userId and artistId are required' })
+    }
+
+    await query(
+      `DELETE FROM user_followed_artists
+       WHERE user_id = $1 AND artist_id = $2`,
+      [userId, artistId]
+    )
+
+    res.json({ success: true, message: 'Artist unfollowed successfully' })
+  } catch (error) {
+    console.error('Error unfollowing artist:', error)
+    res.status(500).json({ error: 'Failed to unfollow artist' })
+  }
+})
+
+// Check if user follows an artist
+router.get('/follow-status/:userId/:artistId', async (req, res) => {
+  try {
+    const { userId, artistId } = req.params
+    const result = await query(
+      `SELECT EXISTS(
+         SELECT 1 FROM user_followed_artists
+         WHERE user_id = $1 AND artist_id = $2
+       ) as is_following`,
+      [userId, artistId]
+    )
+    res.json({ isFollowing: result.rows[0].is_following })
+  } catch (error) {
+    console.error('Error checking follow status:', error)
+    res.status(500).json({ error: 'Failed to check follow status' })
+  }
+})
+
+export default router

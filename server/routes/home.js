@@ -3,6 +3,73 @@ import { query } from '../db.js'
 
 const router = express.Router()
 
+// Root route - redirect to /all
+router.get('/', async (req, res) => {
+  try {
+    const [featuredPlaylists, featuredSongs, featuredArtists, featuredGenres] = await Promise.all([
+      // Featured Playlists
+      query(
+        `SELECT p.*, COUNT(ps.song_id) as song_count
+         FROM playlists p
+         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
+         WHERE p.is_featured = true
+         GROUP BY p.id
+         ORDER BY p.created_at DESC
+         LIMIT 10`,
+        []
+      ),
+
+      // Featured Songs
+      query(
+        `SELECT s.*, a.name as artist_name
+         FROM songs s
+         LEFT JOIN artists a ON s.artist_id = a.id
+         WHERE s.is_featured = true
+         ORDER BY s.created_at DESC
+         LIMIT 20`,
+        []
+      ),
+
+      // Featured Artists
+      query(
+        `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
+                a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
+         FROM artists a
+         LEFT JOIN songs s ON a.id = s.artist_id
+         WHERE a.is_featured = true
+         GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
+                  a.created_at, a.updated_at
+         ORDER BY a.created_at DESC
+         LIMIT 15`,
+        []
+      ),
+
+      // Featured Genres
+      query(
+        `SELECT g.*, COUNT(DISTINCT p.id) as playlist_count
+         FROM genres g
+         LEFT JOIN playlists p ON g.id = p.genre_id
+         WHERE g.is_featured = true
+         GROUP BY g.id
+         ORDER BY g.name ASC
+         LIMIT 12`,
+        []
+      )
+    ])
+
+    res.json({
+      featuredPlaylists: featuredPlaylists.rows,
+      featuredSongs: featuredSongs.rows,
+      featuredArtists: featuredArtists.rows,
+      featuredGenres: featuredGenres.rows,
+      favoritePlaylists: []
+    })
+  } catch (error) {
+    console.error('Error fetching home page data:', error)
+    res.status(500).json({ error: 'Failed to fetch home page data' })
+  }
+})
+
 // Get featured playlists
 router.get('/featured-playlists', async (req, res) => {
   try {
@@ -48,11 +115,13 @@ router.get('/featured-songs', async (req, res) => {
 router.get('/featured-artists', async (req, res) => {
   try {
     const result = await query(
-      `SELECT a.*, COUNT(DISTINCT s.id) as song_count
+      `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
+              a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
        FROM artists a
        LEFT JOIN songs s ON a.id = s.artist_id
        WHERE a.is_featured = true
-       GROUP BY a.id
+       GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
+                a.created_at, a.updated_at
        ORDER BY a.created_at DESC
        LIMIT 15`,
       []
@@ -142,11 +211,13 @@ router.get('/all/:userId?', async (req, res) => {
 
       // Featured Artists
       query(
-        `SELECT a.*, COUNT(DISTINCT s.id) as song_count
+        `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
+                a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
          FROM artists a
          LEFT JOIN songs s ON a.id = s.artist_id
          WHERE a.is_featured = true
-         GROUP BY a.id
+         GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
+                  a.created_at, a.updated_at
          ORDER BY a.created_at DESC
          LIMIT 15`,
         []

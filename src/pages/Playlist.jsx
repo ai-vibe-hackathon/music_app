@@ -61,7 +61,7 @@ function Playlist({ playlistId }) {
     return (
       <div className="playlist-page-container">
         <div className="playlist-header-section">
-          <button onClick={handleBackClick} className="back-button">
+          <button onClick={handleBackClick} className="playlist-back-button">
             ← Back to Home
           </button>
         </div>
@@ -76,7 +76,7 @@ function Playlist({ playlistId }) {
     return (
       <div className="playlist-page-container">
         <div className="playlist-header-section">
-          <button onClick={handleBackClick} className="back-button">
+          <button onClick={handleBackClick} className="playlist-back-button">
             ← Back to Home
           </button>
         </div>
@@ -92,7 +92,7 @@ function Playlist({ playlistId }) {
   return (
     <div className="playlist-page-container">
       <div className="playlist-header-section">
-        <button onClick={handleBackClick} className="back-button">
+        <button onClick={handleBackClick} className="playlist-back-button">
           ← Back to Home
         </button>
         <div className="playlist-header-content">
@@ -106,7 +106,7 @@ function Playlist({ playlistId }) {
       </div>
 
       <div className="playlist-songs-section">
-        <div className="songs-list">
+        <div className="playlist-songs-list">
           {songs.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '2rem', color: '#999' }}>
               No songs in this playlist yet
@@ -115,16 +115,16 @@ function Playlist({ playlistId }) {
             songs.map((song, index) => (
               <div
                 key={song.id}
-                className="song-row"
+                className="playlist-song-row"
                 onClick={() => handleSongClick(song)}
               >
-                <div className="song-number">{index + 1}</div>
-                <div className="song-cover-small">🎵</div>
-                <div className="song-details-row">
-                  <h3 className="song-title-row">{song.name}</h3>
-                  <p className="song-artist-row">{song.artist_name}</p>
+                <div className="playlist-song-number">{index + 1}</div>
+                <div className="playlist-song-cover-small">🎵</div>
+                <div className="playlist-song-details">
+                  <h3 className="playlist-song-title">{song.name}</h3>
+                  <p className="playlist-song-artist">{song.artist_name}</p>
                 </div>
-                <button className="play-button">▶ Play</button>
+                <button className="playlist-play-button">▶ Play</button>
               </div>
             ))
           )}

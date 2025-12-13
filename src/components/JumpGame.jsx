@@ -12,6 +12,7 @@ function JumpGame({ onBack }) {
   const gameLoopRef = useRef(null)
   const audioContextRef = useRef(null)
   const analyserRef = useRef(null)
+  const keysPressed = useRef({ left: false, right: false })
 
   const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
   const [countdown, setCountdown] = useState(null)
@@ -65,22 +66,32 @@ function JumpGame({ onBack }) {
     }
   }, [score, highScore])
 
-  // Handle keyboard input
+  // Handle keyboard input for horizontal movement
   useEffect(() => {
-    const handleKeyPress = (e) => {
+    const handleKeyDown = (e) => {
       if (gameState !== 'playing') return
 
-      const gameState = gameStateRef.current
-
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        handleJump(0)
+        keysPressed.current.left = true
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        handleJump(1)
+        keysPressed.current.right = true
       }
     }
 
-    window.addEventListener('keydown', handleKeyPress)
-    return () => window.removeEventListener('keydown', handleKeyPress)
+    const handleKeyUp = (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        keysPressed.current.left = false
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        keysPressed.current.right = false
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+    }
   }, [gameState])
 
   const handleJump = (targetLane) => {
@@ -214,6 +225,15 @@ function JumpGame({ onBack }) {
     const state = gameStateRef.current
     const deltaTime = timestamp - state.lastFrameTime
     state.lastFrameTime = timestamp
+
+    // Handle horizontal movement with keyboard
+    const moveSpeed = 4
+    if (keysPressed.current.left) {
+      state.player.x = Math.max(20, state.player.x - moveSpeed)
+    }
+    if (keysPressed.current.right) {
+      state.player.x = Math.min(CANVAS_WIDTH - 20, state.player.x + moveSpeed)
+    }
 
     // Update player jump animation
     if (state.player.isJumping) {
@@ -435,10 +455,18 @@ function JumpGame({ onBack }) {
           </div>
 
           <div className="jump-game__controls">
-            <button className="jump-game__control-btn jump-game__control-btn--left">
+            <button
+              className="jump-game__control-btn jump-game__control-btn--left"
+              onClick={() => handleJump(0)}
+              disabled={gameState !== 'playing'}
+            >
               ← LEFT
             </button>
-            <button className="jump-game__control-btn jump-game__control-btn--right">
+            <button
+              className="jump-game__control-btn jump-game__control-btn--right"
+              onClick={() => handleJump(1)}
+              disabled={gameState !== 'playing'}
+            >
               RIGHT →
             </button>
           </div>

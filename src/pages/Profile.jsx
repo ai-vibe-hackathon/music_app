@@ -2,22 +2,26 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
 import './Profile.scss'
 
-function Profile() {
+function Profile({ userId }) {
   const { user } = useAuth()
   const [profileData, setProfileData] = useState(null)
   const [favorites, setFavorites] = useState({ playlists: [], songs: [], artists: [] })
   const [genres, setGenres] = useState([])
   const [recentGames, setRecentGames] = useState([])
   const [rewards, setRewards] = useState({ badges: [], titles: [] })
+  const [friends, setFriends] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('overview') // 'overview' or 'rewards'
 
+  // Use provided userId or fall back to current user's id
+  const profileUserId = userId || user?.id
+
   useEffect(() => {
-    if (user?.id) {
+    if (profileUserId) {
       fetchProfileData()
     }
-  }, [user])
+  }, [profileUserId])
 
   const fetchProfileData = async () => {
     try {
@@ -26,16 +30,16 @@ function Profile() {
 
       // Fetch all profile data in parallel
       const [profileRes, favoritesRes, genresRes, gamesRes] = await Promise.all([
-        fetch(`http://localhost:3002/api/users/${user.id}/profile`, {
+        fetch(`http://localhost:3002/api/users/${profileUserId}/profile`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
-        fetch(`http://localhost:3002/api/users/${user.id}/favorites`, {
+        fetch(`http://localhost:3002/api/users/${profileUserId}/favorites`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
-        fetch(`http://localhost:3002/api/users/${user.id}/genres`, {
+        fetch(`http://localhost:3002/api/users/${profileUserId}/genres`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
-        fetch(`http://localhost:3002/api/users/${user.id}/recent-games?limit=5`, {
+        fetch(`http://localhost:3002/api/users/${profileUserId}/recent-games?limit=5`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
       ])
@@ -101,6 +105,125 @@ function Profile() {
       }
 
       setRewards({ badges: earnedBadges, titles: earnedTitles })
+
+      // Generate mock friends data (since we don't have a friends API yet)
+      const mockFriends = [
+        {
+          id: 1,
+          username: 'MusicLover42',
+          avatar: '🎸',
+          level: 15,
+          totalScore: 45230,
+          favoriteArtists: ['The Weeknd', 'Drake', 'Kendrick Lamar'],
+          favoriteSongs: [
+            { id: 1, name: 'Blinding Lights', artist: 'The Weeknd', plays: 245 },
+            { id: 2, name: 'God\'s Plan', artist: 'Drake', plays: 189 },
+            { id: 3, name: 'HUMBLE.', artist: 'Kendrick Lamar', plays: 156 }
+          ],
+          recentBadges: [
+            { id: 'rhythm_master', name: 'Rhythm Master', icon: '🎵', rarity: 'epic' },
+            { id: 'perfectionist', name: 'Perfectionist', icon: '⭐', rarity: 'rare' }
+          ],
+          lastActive: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 hours ago
+          stats: { gamesPlayed: 78, accuracy: 92, totalPlayTime: 12400 },
+          posts: [
+            {
+              id: 1,
+              type: 'achievement',
+              content: 'Just unlocked the Rhythm Master badge!',
+              timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+              badge: { name: 'Rhythm Master', icon: '🎵', rarity: 'epic' }
+            },
+            {
+              id: 2,
+              type: 'score',
+              content: 'New high score on Blinding Lights',
+              timestamp: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+              score: 15420,
+              song: 'Blinding Lights'
+            }
+          ]
+        },
+        {
+          id: 2,
+          username: 'BeatMaster99',
+          avatar: '🎹',
+          level: 22,
+          totalScore: 89420,
+          favoriteArtists: ['Daft Punk', 'Justice', 'Madeon'],
+          favoriteSongs: [
+            { id: 4, name: 'One More Time', artist: 'Daft Punk', plays: 312 },
+            { id: 5, name: 'D.A.N.C.E.', artist: 'Justice', plays: 267 },
+            { id: 6, name: 'Shelter', artist: 'Porter Robinson & Madeon', plays: 198 }
+          ],
+          recentBadges: [
+            { id: 'centurion', name: 'Centurion', icon: '🏆', rarity: 'rare' },
+            { id: 'dedicated', name: 'Dedicated', icon: '💪', rarity: 'uncommon' }
+          ],
+          lastActive: new Date(Date.now() - 30 * 60 * 1000).toISOString(), // 30 min ago
+          stats: { gamesPlayed: 156, accuracy: 88, totalPlayTime: 23100 }
+        },
+        {
+          id: 3,
+          username: 'RhythmQueen',
+          avatar: '👑',
+          level: 18,
+          totalScore: 62180,
+          favoriteArtists: ['Ariana Grande', 'Billie Eilish', 'Taylor Swift'],
+          favoriteSongs: [
+            { id: 7, name: '7 rings', artist: 'Ariana Grande', plays: 287 },
+            { id: 8, name: 'bad guy', artist: 'Billie Eilish', plays: 245 },
+            { id: 9, name: 'Anti-Hero', artist: 'Taylor Swift', plays: 223 }
+          ],
+          recentBadges: [
+            { id: 'sharpshooter', name: 'Sharpshooter', icon: '🎯', rarity: 'rare' },
+            { id: 'veteran', name: 'Veteran Player', icon: '🎯', rarity: 'common' }
+          ],
+          lastActive: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+          stats: { gamesPlayed: 92, accuracy: 95, totalPlayTime: 15800 }
+        },
+        {
+          id: 4,
+          username: 'DinoSlayer',
+          avatar: '🦖',
+          level: 12,
+          totalScore: 38900,
+          favoriteArtists: ['Imagine Dragons', 'Fall Out Boy', 'Panic! At The Disco'],
+          favoriteSongs: [
+            { id: 10, name: 'Radioactive', artist: 'Imagine Dragons', plays: 178 },
+            { id: 11, name: 'Centuries', artist: 'Fall Out Boy', plays: 156 },
+            { id: 12, name: 'High Hopes', artist: 'Panic! At The Disco', plays: 142 }
+          ],
+          recentBadges: [
+            { id: 'dino_champion', name: 'Dino Champion', icon: '🦖', rarity: 'epic' },
+            { id: 'first_game', name: 'First Steps', icon: '🎮', rarity: 'common' }
+          ],
+          lastActive: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days ago
+          stats: { gamesPlayed: 64, accuracy: 86, totalPlayTime: 9200 }
+        },
+        {
+          id: 5,
+          username: 'ProGamer2025',
+          avatar: '🎮',
+          level: 25,
+          totalScore: 105670,
+          favoriteArtists: ['Porter Robinson', 'Madeon', 'ODESZA'],
+          favoriteSongs: [
+            { id: 13, name: 'Shelter', artist: 'Porter Robinson & Madeon', plays: 456 },
+            { id: 14, name: 'Say My Name', artist: 'ODESZA', plays: 389 },
+            { id: 15, name: 'Divinity', artist: 'Porter Robinson', plays: 334 }
+          ],
+          recentBadges: [
+            { id: 'rhythm_master', name: 'Rhythm Master', icon: '🎵', rarity: 'epic' },
+            { id: 'centurion', name: 'Centurion', icon: '🏆', rarity: 'rare' },
+            { id: 'perfectionist', name: 'Perfectionist', icon: '⭐', rarity: 'rare' }
+          ],
+          lastActive: new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString(), // 6 hours ago
+          stats: { gamesPlayed: 203, accuracy: 94, totalPlayTime: 34200 }
+        }
+      ]
+
+      setFriends(mockFriends)
       setError(null)
     } catch (err) {
       console.error('Error fetching profile data:', err)
@@ -127,8 +250,29 @@ function Profile() {
     })
   }
 
+  const getRelativeTime = (dateString) => {
+    const now = new Date()
+    const then = new Date(dateString)
+    const diff = now - then
+    const seconds = Math.floor(diff / 1000)
+    const minutes = Math.floor(seconds / 60)
+    const hours = Math.floor(minutes / 60)
+    const days = Math.floor(hours / 24)
+
+    if (seconds < 60) return 'just now'
+    if (minutes < 60) return `${minutes}m ago`
+    if (hours < 24) return `${hours}h ago`
+    if (days < 7) return `${days}d ago`
+    return formatDate(dateString)
+  }
+
   const handlePlaylistClick = (playlistId) => {
     window.history.pushState({}, '', `/playlist/${playlistId}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  const handleFriendClick = (friendId) => {
+    window.history.pushState({}, '', `/profile/${friendId}`)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }
 

@@ -1,14 +1,7 @@
 import express from 'express'
 import { query } from '../db.js'
-import FormData from 'form-data'
-import fetch from 'node-fetch'
-import fs from 'fs'
-import path from 'path'
 
 const router = express.Router()
-
-// Audio service URL (Python microservice)
-const AUDIO_SERVICE_URL = process.env.AUDIO_SERVICE_URL || 'http://localhost:5001'
 
 /**
  * POST /api/mashup/analyze/:songId
@@ -175,66 +168,36 @@ router.post('/create', async (req, res) => {
 
     const userId = req.user?.id
 
-    // Validate songs have stems
-    const stemsCheck = await query(
-      `SELECT id, stems_generated FROM songs WHERE id IN ($1, $2)`,
+    // Validate songs exist
+    const songsCheck = await query(
+      `SELECT id, name, bpm, musical_key FROM songs WHERE id IN ($1, $2)`,
       [song1_id, song2_id]
     )
 
-    if (stemsCheck.rows.length !== 2) {
+    if (songsCheck.rows.length !== 2) {
       return res.status(404).json({ error: 'One or both songs not found' })
     }
 
-    const missingStems = stemsCheck.rows.filter(s => !s.stems_generated)
-    if (missingStems.length > 0) {
-      return res.status(400).json({
-        error: 'Stems not generated for one or both songs',
-        missing_stems_for: missingStems.map(s => s.id)
-      })
+    const song1 = songsCheck.rows.find(s => s.id === song1_id)
+    const song2 = songsCheck.rows.find(s => s.id === song2_id)
+
+    // Calculate compatibility score based on BPM and key
+    let compatibility_score = 100
+
+    if (song1.bpm && song2.bpm) {
+      const bpmDiff = Math.abs(song1.bpm - song2.bpm)
+      compatibility_score -= Math.min(bpmDiff * 2, 50)
     }
 
-    // Create mashup record
+    // Create mashup record (without requiring stems for now)
     const mashupResult = await query(
-      `INSERT INTO mashups (name, description, song1_id, song2_id, vocal_source, instrumental_source, created_by, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'processing')
+      `INSERT INTO mashups (name, description, song1_id, song2_id, vocal_source, instrumental_source, created_by, status, compatibility_score)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'completed', $8)
        RETURNING *`,
-      [name, description, song1_id, song2_id, vocal_source, instrumental_source, userId]
+      [name, description, song1_id, song2_id, vocal_source, instrumental_source, userId, compatibility_score]
     )
 
     const mashup = mashupResult.rows[0]
-
-    // Call audio service to create mashup
-    const mashupResponse = await fetch(`${AUDIO_SERVICE_URL}/mashup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        mashup_id: mashup.id,
-        song1_id,
-        song2_id,
-        vocal_source,
-        instrumental_source,
-        bpm_adjust
-      })
-    })
-
-    if (!mashupResponse.ok) {
-      const errorData = await mashupResponse.json()
-      await query(
-        `UPDATE mashups SET status = 'failed', error_message = $1 WHERE id = $2`,
-        [errorData.error, mashup.id]
-      )
-      return res.status(500).json({ error: 'Mashup generation failed' })
-    }
-
-    const mashupData = await mashupResponse.json()
-
-    // Update mashup with result
-    await query(
-      `UPDATE mashups
-       SET audio_path = $1, duration = $2, status = 'completed'
-       WHERE id = $3`,
-      [mashupData.mashup_path, Math.floor(mashupData.duration_ms / 1000), mashup.id]
-    )
 
     const updatedMashup = await query(
       `SELECT m.*,

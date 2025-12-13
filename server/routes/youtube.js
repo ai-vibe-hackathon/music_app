@@ -1,7 +1,5 @@
 import express from 'express'
-import youtubedl from 'youtube-dl-exec'
-import https from 'https'
-import http from 'http'
+import playdl from 'play-dl'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -24,21 +22,16 @@ router.get('/info', async (req, res) => {
 
     console.log('Fetching video info for:', url)
 
-    // Use youtube-dl-exec to get video info
-    const info = await youtubedl(url, {
-      dumpSingleJson: true,
-      noCheckCertificates: true,
-      noWarnings: true,
-      preferFreeFormats: true,
-      addHeader: ['referer:youtube.com', 'user-agent:googlebot']
-    })
+    // Use play-dl to get video info
+    const info = await playdl.video_info(url)
+    const videoDetails = info.video_details
 
     const videoInfo = {
-      title: info.title,
-      duration: parseInt(info.duration),
-      thumbnail: info.thumbnail || info.thumbnails?.[info.thumbnails.length - 1]?.url || '',
-      uploader: info.uploader || info.channel || 'Unknown',
-      view_count: parseInt(info.view_count) || 0,
+      title: videoDetails.title,
+      duration: parseInt(videoDetails.durationInSec),
+      thumbnail: videoDetails.thumbnails[videoDetails.thumbnails.length - 1]?.url || '',
+      uploader: videoDetails.channel?.name || 'Unknown',
+      view_count: parseInt(videoDetails.views) || 0,
     }
 
     console.log('✓ Video info fetched:', videoInfo.title)
@@ -66,76 +59,32 @@ router.get('/audio', async (req, res) => {
 
     console.log('Streaming audio for:', url)
 
-    // Get the best audio URL
-    const info = await youtubedl(url, {
-      dumpSingleJson: true,
-      noCheckCertificates: true,
-      format: 'bestaudio',
-      addHeader: ['referer:youtube.com', 'user-agent:googlebot']
-    })
-
-    // Find the best audio format
-    const audioFormat = info.formats?.find(f => f.acodec && f.acodec !== 'none') || info.url
-
-    if (!audioFormat && !info.url) {
-      throw new Error('No audio format found')
-    }
-
-    const audioUrl = audioFormat.url || info.url
-
-    // Proxy the audio stream instead of redirecting
-    const protocol = audioUrl.startsWith('https') ? https : http
+    // Get audio stream using play-dl
+    const stream = await playdl.stream(url, { quality: 2 }) // quality 2 = audio only
 
     // Set appropriate headers for audio streaming
     res.setHeader('Content-Type', 'audio/mpeg')
     res.setHeader('Accept-Ranges', 'bytes')
+    res.setHeader('Access-Control-Allow-Origin', '*')
 
-    // Forward range requests for seeking support
-    const headers = {}
-    if (req.headers.range) {
-      headers.Range = req.headers.range
-    }
+    // Pipe the audio stream to response
+    stream.stream.pipe(res)
 
-    // Proxy the request
-    protocol.get(audioUrl, { headers }, (proxyRes) => {
-      // Forward status code and headers
-      res.statusCode = proxyRes.statusCode
-
-      // Forward relevant headers
-      if (proxyRes.headers['content-length']) {
-        res.setHeader('Content-Length', proxyRes.headers['content-length'])
-      }
-      if (proxyRes.headers['content-range']) {
-        res.setHeader('Content-Range', proxyRes.headers['content-range'])
-      }
-      if (proxyRes.headers['content-type']) {
-        res.setHeader('Content-Type', proxyRes.headers['content-type'])
-      }
-
-      // Pipe the audio stream to response
-      proxyRes.pipe(res)
-    }).on('error', (err) => {
-      console.error('Error proxying audio stream:', err)
+    stream.stream.on('error', (err) => {
+      console.error('Error streaming audio:', err)
       if (!res.headersSent) {
         res.status(500).json({ error: 'Failed to stream audio' })
       }
     })
+
   } catch (error) {
     console.error('Error streaming audio:', error.message)
-    console.log('Note: Falling back to test audio (YouTube fetch failed)')
-    // Fallback to mock audio file when YouTube fetching fails
-    // Serve directly instead of redirecting to avoid audio element issues
+    console.error('Full error:', error)
     if (!res.headersSent) {
-      try {
-        const audioPath = path.join(__dirname, '..', 'public', 'test-audio.mp3')
-        res.setHeader('Content-Type', 'audio/mpeg')
-        res.setHeader('Accept-Ranges', 'bytes')
-        res.setHeader('Access-Control-Allow-Origin', '*')
-        res.sendFile(audioPath)
-      } catch (fileError) {
-        console.error('Error sending fallback audio:', fileError)
-        res.status(500).json({ error: 'Failed to stream audio' })
-      }
+      res.status(500).json({
+        error: 'Failed to stream audio from YouTube',
+        message: error.message,
+      })
     }
   }
 })
@@ -163,36 +112,30 @@ router.get('/generate-notes', async (req, res) => {
     console.log('Generating notes for:', url, 'difficulty:', difficulty)
 
     // Get video duration
-    const info = await youtubedl(url, {
-      dumpSingleJson: true,
-      noCheckCertificates: true,
-      noWarnings: true,
-    })
-
-    const duration = parseInt(info.duration)
+    const info = await playdl.video_info(url)
+    const duration = parseInt(info.video_details.durationInSec)
 
     // Generate notes based on difficulty
     const generateNotes = (difficulty, duration) => {
       const notes = []
-      const lanes = 3 // For dino game (0 = top lane, 1 = middle lane, 2 = bottom lane)
+      const lanes = 4 // 4 lanes for rhythm game
 
       let noteInterval
       switch (difficulty) {
         case 'easy':
-          noteInterval = 1.33 // 0.75 notes per second (1.5x increase from original)
+          noteInterval = 1.33 // 0.75 notes per second
           break
         case 'hard':
-          noteInterval = 0.33 // 3 notes per second (1.5x increase from original)
+          noteInterval = 0.33 // 3 notes per second
           break
         default: // medium
-          noteInterval = 0.67 // 1.5 notes per second (1.5x increase from original)
+          noteInterval = 0.67 // 1.5 notes per second
       }
 
       // Priority cycle for note generation: drum -> bass -> guitar -> vocal
-      // These represent different frequency ranges and musical elements
       const priorityCycle = ['drum', 'bass', 'guitar', 'vocal']
       let priorityIndex = 0
-      let lastLane = -1 // Track the last lane to ensure variation
+      let lastLane = -1
 
       for (let timestamp = 2.0; timestamp < duration; timestamp += noteInterval) {
         // Add some randomness to make it more interesting
@@ -201,25 +144,23 @@ router.get('/generate-notes', async (req, res) => {
         // Get current priority in the cycle
         const currentPriority = priorityCycle[priorityIndex % priorityCycle.length]
 
-        // Ensure obstacles use all lanes with variation
+        // Vary lanes but avoid repeating the same lane
         let lane
         if (lastLane === -1) {
-          // First obstacle - start in middle lane
-          lane = 1
+          lane = Math.floor(Math.random() * lanes)
         } else {
-          // Subsequent obstacles - vary lanes but avoid repeating the same lane
-          const availableLanes = [0, 1, 2].filter(l => l !== lastLane)
+          const availableLanes = Array.from({length: lanes}, (_, i) => i).filter(l => l !== lastLane)
           lane = availableLanes[Math.floor(Math.random() * availableLanes.length)]
         }
         lastLane = lane
 
         notes.push({
+          time: parseFloat(actualTime.toFixed(2)),
           timestamp: parseFloat(actualTime.toFixed(2)),
           lane: lane,
-          type: currentPriority // Add frequency priority type
+          type: currentPriority
         })
 
-        // Move to next priority in cycle
         priorityIndex++
       }
 
@@ -245,7 +186,7 @@ router.get('/generate-notes', async (req, res) => {
   }
 })
 
-console.log('✓ YouTube routes loaded (using youtube-dl-exec)')
+console.log('✓ YouTube routes loaded (using play-dl)')
 console.log('  Audio will be streamed directly from YouTube')
 
 export default router

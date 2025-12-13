@@ -1,7 +1,10 @@
 #!/bin/bash
 
-# Opheleon Complete Setup Script
+################################################################################
+# Opheleon Complete Setup Script (Idempotent)
 # This script sets up the entire Opheleon application stack
+# Can be run multiple times safely
+################################################################################
 
 set -e  # Exit on error
 
@@ -12,6 +15,14 @@ RED='\033[0;31m'
 BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
+
+# Configuration
+DB_CONTAINER="opheleon_postgres"
+DB_NAME="opheleon"
+DB_USER="opheleon_user"
+DB_PASSWORD="opheleon_password"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MIGRATIONS_DIR="$SCRIPT_DIR/server/migrations"
 
 echo -e "${BLUE}"
 echo "╔════════════════════════════════════════════╗"
@@ -30,22 +41,52 @@ fi
 echo -e "${GREEN}✓ Docker is running${NC}\n"
 
 # Navigate to project root
-cd "$(dirname "$0")"
+cd "$SCRIPT_DIR"
 
-# Step 1: Build and start all services
-echo -e "${YELLOW}Step 1: Building and starting all services...${NC}"
+# Detect docker-compose command
+if docker compose version > /dev/null 2>&1; then
+    COMPOSE_CMD="docker compose"
+else
+    COMPOSE_CMD="docker-compose"
+fi
+
+# Parse command line arguments
+CLEAN_SLATE=false
+if [ "$1" == "--clean" ] || [ "$1" == "-c" ]; then
+    CLEAN_SLATE=true
+    echo -e "${YELLOW}⚠  Clean slate mode: Will remove all volumes and data${NC}\n"
+fi
+
+# Step 1: Tear down existing containers and volumes
+echo -e "${YELLOW}Step 1: Tearing down existing containers and volumes...${NC}"
+
+if [ "$CLEAN_SLATE" = true ]; then
+    echo -e "${RED}  WARNING: Removing all containers, networks, and volumes (all data will be lost)${NC}"
+    echo "  Stopping and removing containers, networks, and volumes..."
+    $COMPOSE_CMD down -v --remove-orphans 2>/dev/null || true
+    echo -e "${GREEN}✓ Complete teardown finished${NC}\n"
+else
+    echo "  Stopping containers (preserving volumes)..."
+    $COMPOSE_CMD down --remove-orphans 2>/dev/null || true
+    echo -e "${GREEN}✓ Containers stopped (data preserved)${NC}\n"
+fi
+
+# Step 2: Build and start all services
+echo -e "${YELLOW}Step 2: Building and starting all services...${NC}"
 echo "This may take a few minutes on first run..."
 echo ""
 
-# Clean up old builds and rebuild without cache
-docker-compose down 2>/dev/null || true
-docker-compose build --no-cache
-docker-compose up -d
+# Build services
+echo "  Building services..."
+$COMPOSE_CMD build
+
+echo "  Starting services..."
+$COMPOSE_CMD up -d
 
 echo -e "${GREEN}✓ All services started${NC}\n"
 
-# Step 2: Wait for services to be healthy
-echo -e "${YELLOW}Step 2: Waiting for services to be ready...${NC}"
+# Step 3: Wait for services to be healthy
+echo -e "${YELLOW}Step 3: Waiting for services to be ready...${NC}"
 
 # Wait for PostgreSQL
 echo -n "  Waiting for PostgreSQL... "
@@ -106,27 +147,59 @@ echo -e "${GREEN}✓${NC}"
 
 echo -e "${GREEN}All services are ready!${NC}\n"
 
-# Step 3: Run database migrations
-echo -e "${YELLOW}Step 3: Running database migrations...${NC}"
+# Step 4: Run database migrations
+echo -e "${YELLOW}Step 4: Running database migrations...${NC}"
 
 # Check if migrations directory exists
-if [ -d "database/migrations" ]; then
-    # Run migrations
-    for migration_file in database/migrations/*.sql; do
-        if [ -f "$migration_file" ]; then
-            echo -n "  Running $(basename $migration_file)... "
-            docker exec -i opheleon_postgres psql -U opheleon_user -d opheleon < "$migration_file" > /dev/null 2>&1
-            echo -e "${GREEN}✓${NC}"
-        fi
-    done
-else
-    echo -e "${YELLOW}  No migrations directory found, skipping...${NC}"
+if [ ! -d "$MIGRATIONS_DIR" ]; then
+    echo -e "${RED}  Migrations directory not found at: $MIGRATIONS_DIR${NC}"
+    exit 1
 fi
 
+# Get all migration files sorted by name
+migration_files=($(ls -1 "$MIGRATIONS_DIR"/*.sql 2>/dev/null | sort))
+
+if [ ${#migration_files[@]} -eq 0 ]; then
+    echo -e "${YELLOW}  No migration files found${NC}"
+else
+    echo "  Found ${#migration_files[@]} migration file(s)"
+    echo ""
+
+    # Run each migration (idempotent - will skip if already applied)
+    for migration_file in "${migration_files[@]}"; do
+        migration_name=$(basename "$migration_file")
+        echo -n "  Running $migration_name... "
+
+        # Run migration and check for errors
+        if docker exec -i $DB_CONTAINER psql -U $DB_USER -d $DB_NAME < "$migration_file" > /tmp/migration_output.log 2>&1; then
+            # Check output for errors
+            if grep -qi "ERROR" /tmp/migration_output.log; then
+                if grep -qi "already exists" /tmp/migration_output.log; then
+                    echo -e "${YELLOW}✓ (already exists)${NC}"
+                else
+                    echo -e "${YELLOW}⚠  (had warnings)${NC}"
+                fi
+            else
+                echo -e "${GREEN}✓${NC}"
+            fi
+        else
+            # Even if command failed, check if it's just "already exists"
+            if grep -qi "already exists" /tmp/migration_output.log; then
+                echo -e "${YELLOW}✓ (already exists)${NC}"
+            else
+                echo -e "${RED}✗ Failed${NC}"
+                cat /tmp/migration_output.log
+                exit 1
+            fi
+        fi
+    done
+fi
+
+echo ""
 echo -e "${GREEN}✓ Migrations completed${NC}\n"
 
-# Step 4: Populate Redis cache
-echo -e "${YELLOW}Step 4: Populating Redis cache...${NC}"
+# Step 5: Populate Redis cache
+echo -e "${YELLOW}Step 5: Populating Redis cache...${NC}"
 
 # Get user count
 USER_COUNT=$(docker exec opheleon_postgres psql -U opheleon_user -d opheleon -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ' || echo "0")

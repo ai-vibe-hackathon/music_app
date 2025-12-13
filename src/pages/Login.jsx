@@ -45,7 +45,6 @@ function Login() {
       <div className="login-box">
         <div className="login-header">
           <h1 className="login-title">🎵 Opheleon</h1>
-          <p className="login-subtitle">Music Rhythm Game</p>
         </div>
 
         <form onSubmit={handleSubmit} className="login-form">

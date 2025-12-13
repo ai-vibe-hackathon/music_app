@@ -48,7 +48,15 @@ function Carousel({ title, items, type = 'song', onItemClick, size = 'normal' })
             className={`carousel-item carousel-song-item carousel-song-item-${size}`}
             onClick={() => onItemClick && onItemClick(item)}
           >
-            {item.image && <img src={item.image} alt={item.title} className="carousel-song-cover" />}
+            <div className="carousel-song-cover-wrapper">
+              {item.image ? (
+                <img src={item.image} alt={item.title} className="carousel-song-cover" />
+              ) : (
+                <div className="carousel-song-cover-placeholder">
+                  <span className="carousel-song-icon">🎵</span>
+                </div>
+              )}
+            </div>
             <div className="carousel-song-info">
               <h3 className="carousel-song-name">{item.title}</h3>
               <p className="carousel-song-artist">{item.artist}</p>

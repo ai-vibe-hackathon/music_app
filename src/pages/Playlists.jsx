@@ -228,7 +228,7 @@ function Playlists({ onPlaylistSelect }) {
                       {isFavorite(playlist.id) ? '❤️' : '🤍'}
                     </button>
                     <div className="playlist-info">
-                      <h3 className="playlist-title">{playlist.title}</h3>
+                      <h3 className="playlist-title">{playlist.name}</h3>
                       <p className="playlist-description">{playlist.description}</p>
                       {playlist.genre && (
                         <span className="playlist-genre">{playlist.genre}</span>
