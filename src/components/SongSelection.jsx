@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import playlists from '../config/playlists'
-import AdCard from './AdCard'
 import './SongSelection.scss'
 
 // Generate simulated leaderboard for a song
@@ -34,21 +33,6 @@ const generateLeaderboard = (songId) => {
 function SongSelection({ onSongSelect, isLoading, loadingProgress }) {
   const [selectedSong, setSelectedSong] = useState(null)
 
-  // Insert ads every 3 songs
-  const ADS_INTERVAL = 3
-  const renderItems = []
-  let adCounter = 0
-
-  playlists.topHits.songs.forEach((song, index) => {
-    // Add an ad every ADS_INTERVAL songs (but not before the first song)
-    if (index > 0 && index % ADS_INTERVAL === 0) {
-      renderItems.push({ type: 'ad', adIndex: adCounter })
-      adCounter++
-    }
-
-    renderItems.push({ type: 'song', song, index })
-  })
-
   return (
     <div className="song-selection-container">
       <div className="playlist-header">
@@ -64,12 +48,7 @@ function SongSelection({ onSongSelect, isLoading, loadingProgress }) {
       )}
 
       <div className="playlist-grid">
-        {renderItems.map((item, idx) => {
-          if (item.type === 'ad') {
-            return <AdCard key={`ad-${item.adIndex}`} adIndex={item.adIndex} />
-          }
-
-          const song = item.song
+        {playlists.topHits.songs.map((song, index) => {
           const leaderboard = generateLeaderboard(song.id)
           const isSelected = selectedSong?.id === song.id
 

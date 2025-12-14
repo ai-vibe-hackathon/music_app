@@ -11,8 +11,11 @@ import mashupRoutes from './routes/mashup.js'
 import displayedRewardsRoutes from './routes/displayedRewards.js'
 import eventsRoutes from './routes/events.js'
 import rhythmNotesRoutes from './routes/rhythm-notes.js'
+import listeningRoutes from './routes/listening.js'
 // Use real YouTube routes with play-dl for streaming actual videos
 import youtubeRoutes from './routes/youtube-real.js'
+// Authentication middleware
+import { optionalAuth } from './middleware/auth.js'
 
 const app = express()
 const PORT = 3002
@@ -46,6 +49,10 @@ app.use(cors({
 
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
+
+// Apply optional authentication middleware globally
+// This allows routes to access req.user if a valid token is provided
+app.use(optionalAuth)
 
 // Serve static files from public directory
 app.use('/static', express.static('public'))
@@ -82,6 +89,9 @@ app.use('/api/events', eventsRoutes)
 
 // Rhythm notes routes (for saving/loading note maps)
 app.use('/api/rhythm-notes', rhythmNotesRoutes)
+
+// Listening session routes (for tracking song playback)
+app.use('/api/listening', listeningRoutes)
 
 // YouTube routes (for rhythm game features)
 app.use('/', youtubeRoutes)

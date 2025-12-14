@@ -1,12 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import './GeoRunner.scss'
 import SongSelection from './SongSelection'
-import { useCoins } from '../contexts/CoinsContext'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function GeoRunner() {
-  const { addCoins } = useCoins()
   const [gameStarted, setGameStarted] = useState(false)
   const [score, setScore] = useState(0)
   const [highScore, setHighScore] = useState(0)
@@ -58,6 +56,26 @@ function GeoRunner() {
   const CANVAS_HEIGHT = 400
   const GROUND_Y = 340
   const CEILING_Y = 40
+
+  // Check for pre-selected song from localStorage on mount
+  useEffect(() => {
+    const selectedSong = localStorage.getItem('selectedSong')
+    if (selectedSong) {
+      try {
+        const song = JSON.parse(selectedSong)
+        // Clear the selected song from localStorage after reading
+        localStorage.removeItem('selectedSong')
+
+        // Auto-load the song
+        if (song.youtube_url) {
+          setYoutubeUrl(song.youtube_url)
+          handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
+        }
+      } catch (error) {
+        console.error('Failed to load selected song:', error)
+      }
+    }
+  }, [])
 
   const SAMPLE_TRACKS = [
     {
@@ -248,11 +266,6 @@ function GeoRunner() {
 
   const handleStop = () => {
     if (audioRef.current) {
-      if (score > 0) {
-        const coinsEarned = Math.floor(score / 50)
-        addCoins(coinsEarned)
-      }
-
       audioRef.current.pause()
       audioRef.current.currentTime = 0
       setIsPlaying(false)
@@ -800,25 +813,13 @@ function GeoRunner() {
                   <div className="game-over-overlay">
                     <button
                       onClick={() => {
-                        setGameStarted(true)
-                        if (audioRef.current) {
-                          audioRef.current.currentTime = 0
-                          audioRef.current.play()
-                          setIsPlaying(true)
-                        }
-                        setGameOver(false)
-                        setScore(0)
-                        spawnedBeatsRef.current.clear()
-                        gameStateRef.current.player.y = GROUND_Y
-                        gameStateRef.current.player.velocityY = 0
-                        gameStateRef.current.player.isJumping = false
-                        gameStateRef.current.obstacles = []
-                        gameStateRef.current.score = 0
-                        gameStateRef.current.gameSpeed = 6
+                        // Navigate back to games page to select another song
+                        window.history.pushState({}, '', '/games')
+                        window.dispatchEvent(new PopStateEvent('popstate'))
                       }}
                       className="reset-btn"
                     >
-                      🔄 Restart Game
+                      🔄 Select New Song
                     </button>
                   </div>
                 )}

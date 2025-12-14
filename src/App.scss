@@ -48,29 +48,6 @@
   align-items: center;
 }
 
-.coins-display-nav {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  background: linear-gradient(135deg, rgba(255, 193, 7, 0.2) 0%, rgba(255, 193, 7, 0.1) 100%);
-  border-radius: 50px;
-  border: 1px solid rgba(255, 193, 7, 0.3);
-  margin-left: 8px;
-}
-
-.coins-display-nav .coins-icon {
-  font-size: 1.2rem;
-  filter: drop-shadow(0 2px 4px rgba(255, 193, 7, 0.3));
-}
-
-.coins-display-nav .coins-amount {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #F57C00;
-  font-variant-numeric: tabular-nums;
-}
-
 .nav-link {
   padding: 10px 24px;
   border: none;

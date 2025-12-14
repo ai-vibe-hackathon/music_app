@@ -51,10 +51,10 @@ const upload = multer({
 router.get('/', async (req, res) => {
   try {
     const result = await query(
-      `SELECT DISTINCT ON (s.id) s.*, a.name as artist_name
+      `SELECT s.*, a.name as artist_name
        FROM songs s
        LEFT JOIN artists a ON s.artist_id = a.id
-       ORDER BY s.id, s.name ASC`,
+       ORDER BY s.created_at DESC`,
       []
     )
     res.json(result.rows)

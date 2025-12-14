@@ -46,6 +46,29 @@ function JumpGame({ onBack }) {
   const HIT_WINDOW_GOOD = 150 // ms
   const APPROACH_TIME = 800 // ms before hit time when circle appears
 
+  // Check for pre-selected song from localStorage on mount
+  useEffect(() => {
+    const selectedSong = localStorage.getItem('selectedSong')
+    if (selectedSong) {
+      try {
+        const song = JSON.parse(selectedSong)
+        // Clear the selected song from localStorage after reading
+        localStorage.removeItem('selectedSong')
+
+        // Auto-load the song
+        if (song.youtube_url) {
+          handleSongSelect({
+            youtubeUrl: song.youtube_url,
+            name: song.name,
+            artist: song.artist_name
+          })
+        }
+      } catch (error) {
+        console.error('Failed to load selected song:', error)
+      }
+    }
+  }, [])
+
   useEffect(() => {
     // Load high score
     const saved = localStorage.getItem('osu_rhythm_high_score')
@@ -415,16 +438,9 @@ function JumpGame({ onBack }) {
   }
 
   const resetGame = () => {
-    setGameState('setup')
-    setScore(0)
-    setCombo(0)
-    setMaxCombo(0)
-    setAccuracy(100)
-    setYoutubeUrl('')
-    setAudioFile(null)
-    setShowSongSelection(true)
-    gameStateRef.current.circles = []
-    gameStateRef.current.activeCircles = []
+    // Navigate back to games page to select another song
+    window.history.pushState({}, '', '/games')
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   return (

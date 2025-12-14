@@ -511,12 +511,14 @@ function Profile({ userId }) {
         >
           🏆 Rewards
         </button>
-        <button
-          className={`tab-btn ${activeTab === 'subscription' ? 'active' : ''}`}
-          onClick={() => setActiveTab('subscription')}
-        >
-          💎 Subscription
-        </button>
+        {profileUserId === user?.id && (
+          <button
+            className={`tab-btn ${activeTab === 'subscription' ? 'active' : ''}`}
+            onClick={() => setActiveTab('subscription')}
+          >
+            💎 Subscription
+          </button>
+        )}
       </div>
 
       {/* Overview Tab */}

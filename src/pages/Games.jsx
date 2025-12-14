@@ -64,18 +64,34 @@ function Games({ onGameSelect, onSongSelect }) {
   const fetchUserPlaylists = async () => {
     setLoadingPlaylists(true)
     try {
-      const response = await fetch(`${API_URL}/api/playlists/favorites`, {
-        headers: {
-          'Authorization': `Bearer ${user?.token}`
-        }
-      })
+      // Fetch both favorited playlists and all playlists
+      const [favoritesResponse, allPlaylistsResponse] = await Promise.all([
+        fetch(`${API_URL}/api/playlists/favorites`, {
+          headers: {
+            'Authorization': `Bearer ${user?.token}`
+          }
+        }),
+        fetch(`${API_URL}/api/playlists`, {
+          headers: {
+            'Authorization': `Bearer ${user?.token}`
+          }
+        })
+      ])
 
-      if (response.ok) {
-        const favorites = await response.json()
-        setPlaylists(favorites.map(playlist => ({ ...playlist, is_favorited: true })))
-      } else {
-        setPlaylists([])
-      }
+      const favorites = favoritesResponse.ok ? await favoritesResponse.json() : []
+      const allPlaylists = allPlaylistsResponse.ok ? await allPlaylistsResponse.json() : []
+
+      // Combine and deduplicate (favorites take precedence)
+      const favoriteIds = new Set(favorites.map(p => p.id))
+      const nonFavoritePlaylists = allPlaylists.filter(p => !favoriteIds.has(p.id) && !p.is_featured)
+
+      // Combine: favorites first, then user-created playlists
+      const combined = [
+        ...favorites.map(p => ({ ...p, is_favorited: true })),
+        ...nonFavoritePlaylists.map(p => ({ ...p, is_favorited: false }))
+      ]
+
+      setPlaylists(combined)
     } catch (error) {
       console.error('Error fetching playlists:', error)
       setPlaylists([])
@@ -168,7 +184,7 @@ function Games({ onGameSelect, onSongSelect }) {
                   {selectedGame.thumbnail} {selectedGame.title}
                   {selectedPlaylist && (
                     <>
-                      {' '}&gt; {selectedPlaylist.icon || '🎵'} {selectedPlaylist.name}
+                      {' '}&gt; {selectedPlaylist.cover_emoji || selectedPlaylist.icon || '🎵'} {selectedPlaylist.title || selectedPlaylist.name}
                     </>
                   )}
                 </span>
@@ -217,10 +233,10 @@ function Games({ onGameSelect, onSongSelect }) {
                         className="games__playlist-card"
                         onClick={() => handlePlaylistClick(playlist)}
                       >
-                        <div className="playlist-icon">{playlist.icon || '🎵'}</div>
+                        <div className="playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</div>
                         <div className="playlist-info">
                           <h4 className="playlist-name">
-                            {playlist.name}
+                            {playlist.title || playlist.name}
                             {playlist.is_favorited && <span className="favorite-badge">⭐</span>}
                           </h4>
                           <p className="playlist-meta">
@@ -259,9 +275,6 @@ function Games({ onGameSelect, onSongSelect }) {
                           <h4 className="song-title">{song.name}</h4>
                           <p className="song-artist">{song.artist_name}</p>
                         </div>
-                        <button className="song-play-btn">
-                          Play {selectedGame.thumbnail}
-                        </button>
                       </div>
                     ))}
                   </div>

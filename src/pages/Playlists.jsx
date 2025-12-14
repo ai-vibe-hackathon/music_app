@@ -142,13 +142,6 @@ function Playlists({ onPlaylistSelect }) {
                     className="playlist-card"
                     onClick={() => handlePlaylistClick(playlist)}
                   >
-                    <button
-                      className={`favorite-btn ${isFavorite(playlist.id) ? 'favorited' : ''}`}
-                      onClick={(e) => handleFavoriteClick(e, playlist.id)}
-                      aria-label={isFavorite(playlist.id) ? 'Remove from favorites' : 'Add to favorites'}
-                    >
-                      {isFavorite(playlist.id) ? '❤️' : '🤍'}
-                    </button>
                     <div className="playlist-info">
                       <h3 className="playlist-title">{playlist.title}</h3>
                       <p className="playlist-description">{playlist.description}</p>

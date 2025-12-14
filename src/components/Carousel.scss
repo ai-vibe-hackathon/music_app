@@ -94,7 +94,7 @@
 
 .carousel-item {
   min-width: 200px;
-  background: transparent !important;
+  background: #000000 !important;
   border: none !important;
   border-radius: 8px;
   padding: 16px;
@@ -115,7 +115,6 @@
 
 .carousel-item:hover {
   transform: translateY(-4px);
-  background: rgba(255, 255, 255, 0.05) !important;
   box-shadow: none;
 }
 
@@ -247,7 +246,7 @@
 /* Song Items */
 .carousel-song-item {
   min-width: 180px;
-  background: transparent !important;
+  background: #000000 !important;
   border: none !important;
   border-radius: 8px;
   padding: 16px;

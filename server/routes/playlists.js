@@ -12,30 +12,28 @@ router.get('/', async (req, res) => {
     let queryParams = []
 
     if (userId) {
-      // Include favorite status for authenticated user
+      // Include favorite status and ownership for authenticated user
       queryText = `
         SELECT p.*,
-          g.name as genre_name,
           COUNT(ps.song_id) as song_count,
           EXISTS(
             SELECT 1 FROM user_favorite_playlists ufp
             WHERE ufp.playlist_id = p.id AND ufp.user_id = $1
-          ) as is_favorited
+          ) as is_favorited,
+          (p.created_by = $1) as is_mine
         FROM playlists p
-        LEFT JOIN genres g ON p.genre_id = g.id
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
-        GROUP BY p.id, g.name
+        GROUP BY p.id
         ORDER BY p.is_featured DESC, p.created_at DESC
       `
       queryParams = [userId]
     } else {
       // Public view without favorite status
       queryText = `
-        SELECT p.*, g.name as genre_name, COUNT(ps.song_id) as song_count
+        SELECT p.*, COUNT(ps.song_id) as song_count
         FROM playlists p
-        LEFT JOIN genres g ON p.genre_id = g.id
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
-        GROUP BY p.id, g.name
+        GROUP BY p.id
         ORDER BY p.is_featured DESC, p.created_at DESC
       `
     }
@@ -62,17 +60,22 @@ router.get('/favorites', async (req, res) => {
 
     const result = await query(
       `SELECT
-        p.*,
-        g.name as genre_name,
+        p.id,
+        p.title,
+        p.description,
+        p.cover_emoji,
+        p.genre,
+        p.is_featured,
+        p.created_at,
+        p.updated_at,
         COUNT(ps.song_id) as song_count,
         ufp.favorited_at,
         true as is_favorited
       FROM user_favorite_playlists ufp
       JOIN playlists p ON p.id = ufp.playlist_id
-      LEFT JOIN genres g ON p.genre = g.name
       LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
       WHERE ufp.user_id = $1
-      GROUP BY p.id, g.name, ufp.favorited_at
+      GROUP BY p.id, p.title, p.description, p.cover_emoji, p.genre, p.is_featured, p.created_at, p.updated_at, ufp.favorited_at
       ORDER BY ufp.favorited_at DESC`,
       [userId]
     )
@@ -88,29 +91,21 @@ router.get('/favorites', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const { title, description, genre, cover_emoji, song_ids = [] } = req.body
+    const userId = req.user?.id
 
     if (!title) {
       return res.status(400).json({ error: 'Title is required' })
     }
 
-    // Find genre_id if genre name is provided
-    let genre_id = null
-    if (genre) {
-      const genreResult = await query(
-        `SELECT id FROM genres WHERE LOWER(name) = LOWER($1) LIMIT 1`,
-        [genre.trim()]
-      )
-      if (genreResult.rows.length > 0) {
-        genre_id = genreResult.rows[0].id
-      }
-    }
+    // Generate a unique external_id
+    const external_id = `playlist_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
 
-    // Create playlist
+    // Create playlist with correct schema columns, including created_by
     const playlistResult = await query(
-      `INSERT INTO playlists (name, description, genre_id, icon, is_featured)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO playlists (external_id, title, description, genre, cover_emoji, is_featured, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [title, description || null, genre_id, cover_emoji || '🎵', false]
+      [external_id, title, description || null, genre?.trim() || null, cover_emoji || '🎵', false, userId || null]
     )
 
     const playlist = playlistResult.rows[0]
@@ -166,31 +161,29 @@ router.get('/:id', async (req, res) => {
     let queryParams
 
     if (userId) {
-      // Include favorite status for authenticated user
+      // Include favorite status and ownership for authenticated user
       queryText = `
         SELECT p.*,
-          g.name as genre_name,
           COUNT(ps.song_id) as song_count,
           EXISTS(
             SELECT 1 FROM user_favorite_playlists ufp
             WHERE ufp.playlist_id = p.id AND ufp.user_id = $1
-          ) as is_favorited
+          ) as is_favorited,
+          (p.created_by = $1) as is_mine
         FROM playlists p
-        LEFT JOIN genres g ON p.genre = g.name
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         WHERE p.id = $2
-        GROUP BY p.id, g.name
+        GROUP BY p.id
       `
       queryParams = [userId, id]
     } else {
       // Public view without favorite status
       queryText = `
-        SELECT p.*, g.name as genre_name, COUNT(ps.song_id) as song_count
+        SELECT p.*, COUNT(ps.song_id) as song_count
         FROM playlists p
-        LEFT JOIN genres g ON p.genre = g.name
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         WHERE p.id = $1
-        GROUP BY p.id, g.name
+        GROUP BY p.id
       `
       queryParams = [id]
     }
@@ -205,6 +198,52 @@ router.get('/:id', async (req, res) => {
   } catch (error) {
     console.error('Error fetching playlist:', error)
     res.status(500).json({ error: 'Failed to fetch playlist' })
+  }
+})
+
+// Update a playlist
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params
+    const { title, description, genre, cover_emoji, song_ids } = req.body
+
+    if (!title) {
+      return res.status(400).json({ error: 'Title is required' })
+    }
+
+    // Update the playlist
+    const result = await query(
+      `UPDATE playlists
+       SET title = $1, description = $2, genre = $3, cover_emoji = $4, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $5
+       RETURNING *`,
+      [title, description || null, genre?.trim() || null, cover_emoji || '🎵', id]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Playlist not found' })
+    }
+
+    // Update songs if song_ids are provided
+    if (song_ids && Array.isArray(song_ids)) {
+      // Delete all existing songs from the playlist
+      await query('DELETE FROM playlist_songs WHERE playlist_id = $1', [id])
+
+      // Add the new songs
+      for (let i = 0; i < song_ids.length; i++) {
+        await query(
+          `INSERT INTO playlist_songs (playlist_id, song_id, position)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (playlist_id, song_id) DO NOTHING`,
+          [id, song_ids[i], i + 1]
+        )
+      }
+    }
+
+    res.json(result.rows[0])
+  } catch (error) {
+    console.error('Error updating playlist:', error)
+    res.status(500).json({ error: error.message || 'Failed to update playlist' })
   }
 })
 

@@ -1,13 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import './RhythmGame.scss'
-import SongSelection from './SongSelection'
-import { useCoins } from '../contexts/CoinsContext'
 
 // Backend URL - uses environment variable in Docker, falls back to localhost
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function RhythmGame() {
-  const { addCoins } = useCoins()
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
   const [score, setScore] = useState(0)
@@ -44,6 +41,26 @@ function RhythmGame() {
   const nextEffectIdRef = useRef(0)
   const healthRef = useRef(100)
   const consecutiveHitsRef = useRef(0)
+
+  // Check for pre-selected song from localStorage on mount
+  useEffect(() => {
+    const selectedSong = localStorage.getItem('selectedSong')
+    if (selectedSong) {
+      try {
+        const song = JSON.parse(selectedSong)
+        // Clear the selected song from localStorage after reading
+        localStorage.removeItem('selectedSong')
+
+        // Auto-load the song
+        if (song.youtube_url) {
+          setYoutubeUrl(song.youtube_url)
+          handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
+        }
+      } catch (error) {
+        console.error('Failed to load selected song:', error)
+      }
+    }
+  }, [])
 
   // Calculate multiplier based on combo count
   const getMultiplier = (comboCount) => {
@@ -266,17 +283,19 @@ function RhythmGame() {
 
       setYoutubeUrl('')
       setIsPlaying(false)
-      setShowSongSelection(false)
       setCombo(0)
       setMultiplier(1)
       comboRef.current = 0
       setLoadingProgress('')
       setIsLoadingYoutube(false)
 
-      // Wait a bit for the audio element to be created and source to start loading
+      // Start countdown immediately
+      startCountdown()
+
+      // Hide song selection after a brief moment to show countdown
       setTimeout(() => {
-        startCountdown()
-      }, 500)
+        setShowSongSelection(false)
+      }, 100)
 
     } catch (error) {
       console.error('YouTube load failed:', error);
@@ -1140,12 +1159,6 @@ function RhythmGame() {
 
   const handleStop = () => {
     if (audioRef.current) {
-      // Award coins based on score before resetting
-      if (score > 0) {
-        const coinsEarned = Math.floor(score / 100) // 1 coin per 100 points
-        addCoins(coinsEarned)
-      }
-
       audioRef.current.pause()
       audioRef.current.currentTime = 0
     }
@@ -1187,8 +1200,9 @@ function RhythmGame() {
     nextNoteIdRef.current = 0
     nextEffectIdRef.current = 0
 
-    // Show song selection screen again
-    setShowSongSelection(true)
+    // Navigate back to games page to select another song
+    window.history.pushState({}, '', '/games')
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   return (

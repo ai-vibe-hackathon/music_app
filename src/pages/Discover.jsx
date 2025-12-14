@@ -199,13 +199,6 @@ function Discover() {
                     className="discover-playlist-card"
                     onClick={() => handlePlaylistClick(playlist)}
                   >
-                    <button
-                      className={`discover-favorite-btn ${isFavorite(playlist.id) ? 'favorited' : ''}`}
-                      onClick={(e) => handleFavoriteClick(e, playlist.id)}
-                      aria-label={isFavorite(playlist.id) ? 'Remove from favorites' : 'Add to favorites'}
-                    >
-                      {isFavorite(playlist.id) ? '❤️' : '🤍'}
-                    </button>
                     <div className="discover-playlist-cover">
                       <span className="discover-playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</span>
                     </div>

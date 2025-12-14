@@ -400,9 +400,85 @@ function SongCard({
 }) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [listeningSessionId, setListeningSessionId] = useState(null)
+  const [lastProgressUpdate, setLastProgressUpdate] = useState(0)
   const audioElementRef = useRef(null)
 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+
+  // Start a new listening session when song starts playing
+  const startListeningSession = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/listening/start`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          songId: song.id,
+          playlistId: null
+        })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        setListeningSessionId(data.sessionId)
+      }
+    } catch (error) {
+      console.error('Error starting listening session:', error)
+    }
+  }
+
+  // Update listening session progress periodically
+  const updateListeningSession = async (ended = false) => {
+    if (!listeningSessionId) return
+
+    try {
+      await fetch(`${API_URL}/api/listening/${listeningSessionId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          currentTime,
+          duration,
+          ended
+        })
+      })
+    } catch (error) {
+      console.error('Error updating listening session:', error)
+    }
+  }
+
+  // Start session when playing starts
+  useEffect(() => {
+    if (isPlaying && !listeningSessionId) {
+      startListeningSession()
+    }
+  }, [isPlaying, listeningSessionId])
+
+  // Update progress every 10 seconds while playing
+  useEffect(() => {
+    if (isPlaying && listeningSessionId) {
+      const interval = setInterval(() => {
+        if (currentTime - lastProgressUpdate >= 10) {
+          updateListeningSession(false)
+          setLastProgressUpdate(currentTime)
+        }
+      }, 10000) // Check every 10 seconds
+
+      return () => clearInterval(interval)
+    }
+  }, [isPlaying, listeningSessionId, currentTime, lastProgressUpdate])
+
+  // End session when component unmounts or stops playing
+  useEffect(() => {
+    return () => {
+      if (listeningSessionId) {
+        updateListeningSession(true)
+      }
+    }
+  }, [listeningSessionId])
 
   useEffect(() => {
     const audio = audioElementRef.current

@@ -8,7 +8,7 @@
   position: relative;
   background: transparent;
 
-  > * {
+  >* {
     position: relative;
     z-index: 1;
   }
@@ -38,9 +38,12 @@
 }
 
 @keyframes titlePulse {
-  0%, 100% {
+
+  0%,
+  100% {
     filter: drop-shadow(0 0 30px rgba(16, 185, 129, 0.5));
   }
+
   50% {
     filter: drop-shadow(0 0 50px rgba(16, 185, 129, 0.8));
   }
@@ -123,7 +126,7 @@
   // Snap to cards on mobile
   scroll-snap-type: x mandatory;
 
-  > * {
+  >* {
     flex: 0 0 auto;
     scroll-snap-align: start;
     width: min(450px, 85vw); // Ensure cards are wide enough for all content
@@ -212,7 +215,7 @@
     }
   }
 
-  > * {
+  >* {
     position: relative;
     z-index: 1;
   }
@@ -222,9 +225,11 @@
   0% {
     background-position: 0% 50%;
   }
+
   50% {
     background-position: 100% 50%;
   }
+
   100% {
     background-position: 0% 50%;
   }
@@ -239,9 +244,12 @@
 }
 
 @keyframes float {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0);
   }
+
   50% {
     transform: translateY(-10px);
   }
@@ -636,7 +644,7 @@
     }
   }
 
-  > * {
+  >* {
     position: relative;
     z-index: 1;
   }
@@ -716,33 +724,6 @@
   }
 }
 
-// Song Play Button
-.song-play-btn {
-  padding: 12px 24px;
-  font-size: 0.95rem;
-  font-weight: 700;
-  border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%);
-  border: 2px solid rgba(16, 185, 129, 0.3);
-  color: #6EE7B7;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  white-space: nowrap;
-  flex-shrink: 0;
-
-  &:hover {
-    background: linear-gradient(135deg, #10B981 0%, #059669 100%);
-    color: $white;
-    transform: scale(1.05);
-    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
 // Responsive
 @media (max-width: 768px) {
   .games__subsection-title {
@@ -764,6 +745,18 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
+
+    &:hover {
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: $white;
+      transform: scale(1.05);
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+      cursor: pointer;
+    }
+
+    &:active {
+      transform: scale(0.98);
+    }
 
     .song-actions {
       width: 100%;

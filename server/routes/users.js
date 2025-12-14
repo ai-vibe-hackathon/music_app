@@ -1,26 +1,23 @@
 import express from 'express'
 import { query } from '../db.js'
-import { authenticateToken } from './auth.js'
+import { requireAuth } from '../middleware/auth.js'
 
 const router = express.Router()
 
 // =====================================================
 // GET /api/users/:id/profile - Get user profile
 // =====================================================
-router.get('/:id/profile', authenticateToken, async (req, res) => {
+router.get('/:id/profile', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
 
-    // Get user profile with coins and stats
+    // Get user profile with stats
     const profileQuery = `
       SELECT
         u.id,
         u.username,
         u.email,
         u.created_at,
-        uc.current_balance as coins,
-        uc.total_earned,
-        uc.total_spent,
         us.total_games_played,
         us.total_play_time_minutes,
         us.rhythm_game_plays,
@@ -28,7 +25,6 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         us.dino_game_plays,
         us.dino_game_high_score
       FROM users u
-      LEFT JOIN user_coins uc ON uc.user_id = u.id
       LEFT JOIN user_stats us ON us.user_id = u.id
       WHERE u.id = $1
     `
@@ -60,7 +56,6 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         email: profile.email,
         createdAt: profile.created_at
       },
-      coins: profile.coins || 0,
       stats: {
         totalGamesPlayed: totalGames,
         totalTimePlayed: (profile.total_play_time_minutes || 0) * 60, // Convert to seconds
@@ -89,7 +84,7 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
 // =====================================================
 // GET /api/users/:id/favorites - Get user favorites
 // =====================================================
-router.get('/:id/favorites', authenticateToken, async (req, res) => {
+router.get('/:id/favorites', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
 
@@ -99,12 +94,14 @@ router.get('/:id/favorites', authenticateToken, async (req, res) => {
         p.id,
         p.name,
         p.description,
-        p.cover_emoji,
-        p.song_count,
+        p.icon,
+        COUNT(ps.song_id) as song_count,
         ufp.favorited_at
       FROM user_favorite_playlists ufp
       JOIN playlists p ON p.id = ufp.playlist_id
+      LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
       WHERE ufp.user_id = $1
+      GROUP BY p.id, p.name, p.description, p.icon, ufp.favorited_at
       ORDER BY ufp.favorited_at DESC
       LIMIT 20
     `
@@ -125,7 +122,7 @@ router.get('/:id/favorites', authenticateToken, async (req, res) => {
 // =====================================================
 // GET /api/users/:id/genres - Get user genre preferences
 // =====================================================
-router.get('/:id/genres', authenticateToken, async (req, res) => {
+router.get('/:id/genres', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
 
@@ -157,7 +154,7 @@ router.get('/:id/genres', authenticateToken, async (req, res) => {
 // =====================================================
 // GET /api/users/:id/recent-games - Get recent game sessions
 // =====================================================
-router.get('/:id/recent-games', authenticateToken, async (req, res) => {
+router.get('/:id/recent-games', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
     const limit = parseInt(req.query.limit) || 10
@@ -168,7 +165,6 @@ router.get('/:id/recent-games', authenticateToken, async (req, res) => {
         game_type,
         score,
         duration_seconds as duration,
-        coins_earned,
         started_at as played_at
       FROM game_sessions
       WHERE user_id = $1
@@ -190,7 +186,7 @@ router.get('/:id/recent-games', authenticateToken, async (req, res) => {
 // =====================================================
 // GET /api/users/:id/stats/detailed - Get detailed stats
 // =====================================================
-router.get('/:id/stats/detailed', authenticateToken, async (req, res) => {
+router.get('/:id/stats/detailed', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
 
@@ -234,7 +230,7 @@ router.get('/:id/stats/detailed', authenticateToken, async (req, res) => {
 // =====================================================
 // GET /api/users/:id/listening-history
 // =====================================================
-router.get('/:id/listening-history', authenticateToken, async (req, res) => {
+router.get('/:id/listening-history', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
     const limit = parseInt(req.query.limit) || 20
@@ -269,7 +265,7 @@ router.get('/:id/listening-history', authenticateToken, async (req, res) => {
 // =====================================================
 // PATCH /api/users/:id/profile - Update user profile
 // =====================================================
-router.patch('/:id/profile', authenticateToken, async (req, res) => {
+router.patch('/:id/profile', requireAuth, async (req, res) => {
   try {
     const { id } = req.params
     const { email } = req.body

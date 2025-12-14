@@ -15,7 +15,6 @@ import RhythmGame from './components/RhythmGame'
 import GeoRunner from './components/GeoRunner'
 import JumpGame from './components/JumpGame'
 import EventsNotificationBanner from './components/EventsNotificationBanner'
-import { CoinsProvider, useCoins } from './contexts/CoinsContext'
 import { FavoritesProvider } from './contexts/FavoritesContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 
@@ -54,6 +53,14 @@ function AppContent() {
   const handleGameSelect = (gameId) => {
     setCurrentGame(gameId)
     navigate(`/game/${gameId}`)
+  }
+
+  const handleSongSelect = (song, game) => {
+    // Store the selected song and game, then navigate to the game
+    setCurrentGame(game.id)
+    // You can store the song data in localStorage or state to pass to the game component
+    localStorage.setItem('selectedSong', JSON.stringify(song))
+    navigate(`/game/${game.id}`)
   }
 
   const handleBackToGames = () => {
@@ -152,7 +159,7 @@ function AppContent() {
     }
 
     if (currentPath === '/games') {
-      return <Games onGameSelect={handleGameSelect} />
+      return <Games onGameSelect={handleGameSelect} onSongSelect={handleSongSelect} />
     }
 
     if (currentPath === '/discover') {
@@ -283,11 +290,9 @@ function AppContent() {
 function App() {
   return (
     <AuthProvider>
-      <CoinsProvider>
-        <FavoritesProvider>
-          <AppContent />
-        </FavoritesProvider>
-      </CoinsProvider>
+      <FavoritesProvider>
+        <AppContent />
+      </FavoritesProvider>
     </AuthProvider>
   )
 }

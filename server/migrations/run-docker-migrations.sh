@@ -40,10 +40,11 @@ run_migration() {
 echo "Starting migrations..."
 echo ""
 
-run_migration "migrations/000_main_schema.sql"
-run_migration "migrations/001_create_music_tables.sql"
-run_migration "migrations/002_seed_music_data.sql"
-run_migration "migrations/003_seed_test_users.sql"
+# Automatically discover and run all migration files in order
+cd "$(dirname "$0")"
+for migration in $(ls -1 *.sql 2>/dev/null | sort); do
+  run_migration "$migration"
+done
 
 echo "=================================================="
 echo "✅ Migration process complete!"
