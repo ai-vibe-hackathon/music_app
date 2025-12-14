@@ -10,109 +10,143 @@ function JumpGame({ onBack }) {
   const canvasRef = useRef(null)
   const audioRef = useRef(null)
   const gameLoopRef = useRef(null)
-  const audioContextRef = useRef(null)
-  const analyserRef = useRef(null)
 
   const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
   const [countdown, setCountdown] = useState(null)
   const [score, setScore] = useState(0)
   const [combo, setCombo] = useState(0)
+  const [maxCombo, setMaxCombo] = useState(0)
+  const [accuracy, setAccuracy] = useState(100)
   const [highScore, setHighScore] = useState(0)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [audioFile, setAudioFile] = useState(null)
-  const [blocks, setBlocks] = useState([])
-  const [isPlaying, setIsPlaying] = useState(false)
   const [isLoadingSong, setIsLoadingSong] = useState(false)
   const [loadingProgress, setLoadingProgress] = useState('')
   const [showSongSelection, setShowSongSelection] = useState(true)
 
   // Game state ref for access in event listeners
   const gameStateRef = useRef({
-    player: {
-      x: 150, // Center horizontally
-      y: 500, // Start near bottom
-      width: 40,
-      height: 40,
-      currentLane: 0, // 0 = left, 1 = right
-      isJumping: false,
-      jumpProgress: 0
-    },
-    blocks: [],
+    circles: [],
+    activeCircles: [],
     score: 0,
     combo: 0,
-    nextBlockIndex: 0,
-    gameSpeed: 2,
-    lastFrameTime: 0
+    maxCombo: 0,
+    hits: { perfect: 0, great: 0, good: 0, miss: 0 },
+    startTime: 0,
+    currentTime: 0
   })
 
-  // Canvas dimensions (portrait)
-  const CANVAS_WIDTH = 400
-  const CANVAS_HEIGHT = 700
-  const LANE_WIDTH = CANVAS_WIDTH / 2
-  const BLOCK_HEIGHT = 60
-  const BLOCK_WIDTH = LANE_WIDTH - 40
+  // Canvas dimensions
+  const CANVAS_WIDTH = 600
+  const CANVAS_HEIGHT = 600
+  const CIRCLE_RADIUS = 40
+  const APPROACH_CIRCLE_START_RADIUS = 100
+  const HIT_WINDOW_PERFECT = 50 // ms
+  const HIT_WINDOW_GREAT = 100 // ms
+  const HIT_WINDOW_GOOD = 150 // ms
+  const APPROACH_TIME = 800 // ms before hit time when circle appears
 
   useEffect(() => {
     // Load high score
-    const saved = localStorage.getItem('jump_game_high_score')
+    const saved = localStorage.getItem('osu_rhythm_high_score')
     if (saved) setHighScore(parseInt(saved))
   }, [])
 
   useEffect(() => {
     if (score > highScore) {
       setHighScore(score)
-      localStorage.setItem('jump_game_high_score', score.toString())
+      localStorage.setItem('osu_rhythm_high_score', score.toString())
     }
   }, [score, highScore])
 
-  // Handle keyboard input
+  // Handle mouse clicks
   useEffect(() => {
-    const handleKeyPress = (e) => {
+    const handleClick = (e) => {
       if (gameState !== 'playing') return
 
-      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-        handleJump(0)
-      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-        handleJump(1)
+      const canvas = canvasRef.current
+      if (!canvas) return
+
+      const rect = canvas.getBoundingClientRect()
+      const x = e.clientX - rect.left
+      const y = e.clientY - rect.top
+
+      handleCircleClick(x, y)
+    }
+
+    const canvas = canvasRef.current
+    if (canvas) {
+      canvas.addEventListener('click', handleClick)
+      return () => canvas.removeEventListener('click', handleClick)
+    }
+  }, [gameState])
+
+  const handleCircleClick = (clickX, clickY) => {
+    const state = gameStateRef.current
+    const currentTime = performance.now() - state.startTime
+
+    // Find the first active circle that was clicked
+    let hitCircle = null
+    let hitIndex = -1
+
+    for (let i = 0; i < state.activeCircles.length; i++) {
+      const circle = state.activeCircles[i]
+      const dx = clickX - circle.x
+      const dy = clickY - circle.y
+      const distance = Math.sqrt(dx * dx + dy * dy)
+
+      if (distance <= CIRCLE_RADIUS + 10) {
+        hitCircle = circle
+        hitIndex = i
+        break
       }
     }
 
-    window.addEventListener('keydown', handleKeyPress)
-    return () => window.removeEventListener('keydown', handleKeyPress)
-  }, [gameState])
+    if (hitCircle) {
+      const timingDiff = Math.abs(currentTime - hitCircle.hitTime)
+      let hitType = null
+      let points = 0
 
-  const handleJump = (targetLane) => {
-    const state = gameStateRef.current
+      if (timingDiff <= HIT_WINDOW_PERFECT) {
+        hitType = 'perfect'
+        points = 300
+        state.hits.perfect++
+      } else if (timingDiff <= HIT_WINDOW_GREAT) {
+        hitType = 'great'
+        points = 100
+        state.hits.great++
+      } else if (timingDiff <= HIT_WINDOW_GOOD) {
+        hitType = 'good'
+        points = 50
+        state.hits.good++
+      }
 
-    if (state.player.isJumping) return
+      if (hitType) {
+        // Hit successful
+        state.combo++
+        state.score += points * (1 + state.combo * 0.1)
+        state.maxCombo = Math.max(state.maxCombo, state.combo)
 
-    // Check if there's a block to jump to
-    const nextBlock = state.blocks[state.nextBlockIndex]
+        // Mark circle as hit
+        hitCircle.hit = true
+        hitCircle.hitType = hitType
+        hitCircle.hitTime = currentTime
 
-    if (!nextBlock) return
+        // Remove from active circles after a short delay for animation
+        setTimeout(() => {
+          const idx = state.activeCircles.indexOf(hitCircle)
+          if (idx > -1) {
+            state.activeCircles.splice(idx, 1)
+          }
+        }, 200)
 
-    // Check if the block is close enough and in the right lane
-    const blockDistance = nextBlock.y - state.player.y
-
-    if (blockDistance > -100 && blockDistance < 100) {
-      if (nextBlock.lane === targetLane) {
-        // Correct jump!
-        state.player.isJumping = true
-        state.player.jumpProgress = 0
-        state.player.currentLane = targetLane
-
-        state.score += 100
-        state.combo += 1
-        state.nextBlockIndex += 1
-
-        setScore(state.score)
-        setCombo(state.combo)
-
-        // Increase speed slightly
-        state.gameSpeed = Math.min(4, state.gameSpeed + 0.02)
-      } else {
-        // Wrong lane - game over!
-        endGame()
+        updateDisplayState()
+      }
+    } else {
+      // Missed click - reset combo
+      if (state.combo > 0) {
+        state.combo = 0
+        updateDisplayState()
       }
     }
   }
@@ -123,8 +157,7 @@ function JumpGame({ onBack }) {
     setYoutubeUrl(song.youtubeUrl)
 
     try {
-      setLoadingProgress('Generating rhythm blocks...')
-      // Fetch notes from backend - using medium difficulty by default
+      setLoadingProgress('Generating hit circles...')
       const notesResponse = await fetch(
         `${BACKEND_URL}/generate-notes?url=${encodeURIComponent(song.youtubeUrl)}&difficulty=medium`
       )
@@ -135,18 +168,18 @@ function JumpGame({ onBack }) {
 
       const notesData = await notesResponse.json()
 
-      // Convert notes to blocks (only use lane 0 and 1 for 2-lane game)
-      const generatedBlocks = notesData.notes
-        .map(note => ({
-          lane: note.lane % 2, // Map to 2 lanes
-          y: -note.timestamp * 100, // Convert timestamp to y position
-          timestamp: note.timestamp,
-          hit: false
-        }))
-        .sort((a, b) => b.y - a.y) // Sort by y position (earliest first)
+      // Convert notes to hit circles with random positions
+      const generatedCircles = notesData.notes.map(note => ({
+        x: 100 + Math.random() * (CANVAS_WIDTH - 200),
+        y: 100 + Math.random() * (CANVAS_HEIGHT - 200),
+        hitTime: note.timestamp * 1000, // Convert to ms
+        appearTime: note.timestamp * 1000 - APPROACH_TIME,
+        hit: false,
+        hitType: null,
+        number: notesData.notes.indexOf(note) + 1
+      }))
 
-      gameStateRef.current.blocks = generatedBlocks
-      setBlocks(generatedBlocks)
+      gameStateRef.current.circles = generatedCircles
 
       // Set audio file
       setLoadingProgress('Loading audio...')
@@ -170,7 +203,6 @@ function JumpGame({ onBack }) {
     setCountdown(3)
   }
 
-  // Countdown effect
   useEffect(() => {
     if (countdown === null) return
 
@@ -191,17 +223,19 @@ function JumpGame({ onBack }) {
     setGameState('playing')
     setScore(0)
     setCombo(0)
+    setMaxCombo(0)
+    setAccuracy(100)
 
     gameStateRef.current.score = 0
     gameStateRef.current.combo = 0
-    gameStateRef.current.nextBlockIndex = 0
-    gameStateRef.current.player.y = 500
-    gameStateRef.current.gameSpeed = 2
+    gameStateRef.current.maxCombo = 0
+    gameStateRef.current.hits = { perfect: 0, great: 0, good: 0, miss: 0 }
+    gameStateRef.current.activeCircles = []
+    gameStateRef.current.startTime = performance.now()
 
     // Start audio
     if (audioRef.current && audioFile) {
       audioRef.current.play().catch(e => console.error('Audio play failed:', e))
-      setIsPlaying(true)
     }
 
     // Start game loop
@@ -210,37 +244,28 @@ function JumpGame({ onBack }) {
 
   const gameLoop = (timestamp) => {
     const state = gameStateRef.current
-    const deltaTime = timestamp - state.lastFrameTime
-    state.lastFrameTime = timestamp
+    const currentTime = timestamp - state.startTime
+    state.currentTime = currentTime
 
-    // Update player jump animation
-    if (state.player.isJumping) {
-      state.player.jumpProgress += deltaTime * 0.005
-
-      if (state.player.jumpProgress >= 1) {
-        state.player.isJumping = false
-        state.player.jumpProgress = 0
-
-        // Move player to the block
-        const block = state.blocks[state.nextBlockIndex - 1]
-        if (block) {
-          state.player.y = block.y
-        }
+    // Add new circles that should appear now
+    state.circles.forEach(circle => {
+      if (!circle.addedToActive && currentTime >= circle.appearTime) {
+        state.activeCircles.push(circle)
+        circle.addedToActive = true
       }
-    }
-
-    // Move blocks upward
-    state.blocks.forEach(block => {
-      block.y += state.gameSpeed
     })
 
-    // Check if we've passed too many blocks without hitting them
-    const currentBlock = state.blocks[state.nextBlockIndex]
-    if (currentBlock && currentBlock.y > state.player.y + 150) {
-      // Missed a block - game over
-      endGame()
-      return
-    }
+    // Check for missed circles
+    state.activeCircles = state.activeCircles.filter(circle => {
+      if (!circle.hit && currentTime > circle.hitTime + HIT_WINDOW_GOOD) {
+        // Missed!
+        state.hits.miss++
+        state.combo = 0
+        updateDisplayState()
+        return false
+      }
+      return true
+    })
 
     // Check if song ended
     if (audioRef.current && audioRef.current.ended) {
@@ -252,84 +277,130 @@ function JumpGame({ onBack }) {
     gameLoopRef.current = requestAnimationFrame(gameLoop)
   }
 
+  const updateDisplayState = () => {
+    setScore(Math.floor(gameStateRef.current.score))
+    setCombo(gameStateRef.current.combo)
+    setMaxCombo(gameStateRef.current.maxCombo)
+
+    const state = gameStateRef.current
+    const totalHits = state.hits.perfect + state.hits.great + state.hits.good + state.hits.miss
+    if (totalHits > 0) {
+      const weightedHits = state.hits.perfect * 100 + state.hits.great * 66 + state.hits.good * 33
+      const acc = weightedHits / (totalHits * 100)
+      setAccuracy(Math.floor(acc * 100))
+    }
+  }
+
   const render = () => {
     const canvas = canvasRef.current
     if (!canvas) return
 
     const ctx = canvas.getContext('2d')
     const state = gameStateRef.current
+    const currentTime = state.currentTime
 
-    // Clear canvas
-    ctx.fillStyle = '#0f172a'
+    // Clear canvas with dark background
+    ctx.fillStyle = '#0a0a0f'
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 
-    // Draw lanes
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.2)'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(CANVAS_WIDTH / 2, 0)
-    ctx.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT)
-    ctx.stroke()
+    // Draw grid pattern
+    ctx.strokeStyle = 'rgba(139, 92, 246, 0.1)'
+    ctx.lineWidth = 1
+    for (let i = 0; i < CANVAS_WIDTH; i += 50) {
+      ctx.beginPath()
+      ctx.moveTo(i, 0)
+      ctx.lineTo(i, CANVAS_HEIGHT)
+      ctx.stroke()
+    }
+    for (let i = 0; i < CANVAS_HEIGHT; i += 50) {
+      ctx.beginPath()
+      ctx.moveTo(0, i)
+      ctx.lineTo(CANVAS_WIDTH, i)
+      ctx.stroke()
+    }
 
-    // Draw blocks
-    state.blocks.forEach((block, index) => {
-      const x = block.lane * LANE_WIDTH + 20
-      const y = block.y
+    // Draw all active circles
+    state.activeCircles.forEach(circle => {
+      if (circle.hit) {
+        // Draw hit feedback
+        drawHitFeedback(ctx, circle, currentTime)
+      } else {
+        // Draw approach circle
+        const timeUntilHit = circle.hitTime - currentTime
+        const progress = 1 - (timeUntilHit / APPROACH_TIME)
+        const approachRadius = APPROACH_CIRCLE_START_RADIUS - (APPROACH_CIRCLE_START_RADIUS - CIRCLE_RADIUS) * progress
 
-      // Only draw visible blocks
-      if (y > -BLOCK_HEIGHT && y < CANVAS_HEIGHT) {
-        const isNext = index === state.nextBlockIndex
+        // Approach circle (shrinking)
+        ctx.strokeStyle = '#FF69B4'
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.arc(circle.x, circle.y, approachRadius, 0, Math.PI * 2)
+        ctx.stroke()
 
-        ctx.fillStyle = isNext
-          ? 'rgba(16, 185, 129, 0.8)'
-          : 'rgba(110, 231, 183, 0.4)'
+        // Hit circle
+        ctx.fillStyle = 'rgba(139, 92, 246, 0.8)'
+        ctx.beginPath()
+        ctx.arc(circle.x, circle.y, CIRCLE_RADIUS, 0, Math.PI * 2)
+        ctx.fill()
 
-        ctx.fillRect(x, y, BLOCK_WIDTH, BLOCK_HEIGHT)
+        // Circle border
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.arc(circle.x, circle.y, CIRCLE_RADIUS, 0, Math.PI * 2)
+        ctx.stroke()
 
-        // Draw block border
-        ctx.strokeStyle = isNext
-          ? 'rgba(16, 185, 129, 1)'
-          : 'rgba(110, 231, 183, 0.6)'
-        ctx.lineWidth = 2
-        ctx.strokeRect(x, y, BLOCK_WIDTH, BLOCK_HEIGHT)
+        // Circle number
+        ctx.fillStyle = '#fff'
+        ctx.font = 'bold 24px Arial'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(circle.number, circle.x, circle.y)
 
-        // Draw arrow indicator for next block
-        if (isNext) {
-          ctx.fillStyle = '#fff'
-          ctx.font = 'bold 24px Arial'
-          ctx.textAlign = 'center'
-          ctx.fillText(block.lane === 0 ? '←' : '→', x + BLOCK_WIDTH / 2, y + BLOCK_HEIGHT / 2 + 8)
+        // Timing indicator (color changes as approach circle gets closer)
+        if (timeUntilHit < 200) {
+          const alpha = Math.min(1, (200 - timeUntilHit) / 200)
+          ctx.fillStyle = `rgba(255, 255, 0, ${alpha * 0.3})`
+          ctx.beginPath()
+          ctx.arc(circle.x, circle.y, CIRCLE_RADIUS, 0, Math.PI * 2)
+          ctx.fill()
         }
       }
     })
+  }
 
-    // Draw player
-    const playerX = state.player.currentLane * LANE_WIDTH + LANE_WIDTH / 2
-    let playerY = state.player.y
+  const drawHitFeedback = (ctx, circle, currentTime) => {
+    const timeSinceHit = currentTime - circle.hitTime
+    const alpha = Math.max(0, 1 - timeSinceHit / 200)
 
-    // Apply jump animation
-    if (state.player.isJumping) {
-      const progress = state.player.jumpProgress
-      const jumpHeight = 100 * Math.sin(progress * Math.PI)
-      playerY -= jumpHeight
-    }
+    // Expanding circle effect
+    const expandRadius = CIRCLE_RADIUS + (timeSinceHit / 200) * 20
 
-    // Player body (emoji style)
-    ctx.fillStyle = '#8B5CF6'
+    // Color based on hit type
+    let color = '#fff'
+    if (circle.hitType === 'perfect') color = '#FFD700'
+    else if (circle.hitType === 'great') color = '#00FF00'
+    else if (circle.hitType === 'good') color = '#FFA500'
+
+    ctx.strokeStyle = color
+    ctx.globalAlpha = alpha
+    ctx.lineWidth = 3
     ctx.beginPath()
-    ctx.arc(playerX, playerY, 20, 0, Math.PI * 2)
-    ctx.fill()
+    ctx.arc(circle.x, circle.y, expandRadius, 0, Math.PI * 2)
+    ctx.stroke()
 
-    // Player face
-    ctx.fillStyle = '#fff'
+    // Hit text
+    ctx.fillStyle = color
     ctx.font = 'bold 20px Arial'
     ctx.textAlign = 'center'
-    ctx.fillText('😊', playerX, playerY + 7)
+    ctx.textBaseline = 'middle'
+    ctx.fillText(circle.hitType.toUpperCase(), circle.x, circle.y)
+
+    ctx.globalAlpha = 1
   }
 
   const endGame = () => {
     setGameState('gameover')
-    setIsPlaying(false)
 
     if (gameLoopRef.current) {
       cancelAnimationFrame(gameLoopRef.current)
@@ -340,18 +411,20 @@ function JumpGame({ onBack }) {
       audioRef.current.currentTime = 0
     }
 
-    // Save score/stats here if needed
+    updateDisplayState()
   }
 
   const resetGame = () => {
     setGameState('setup')
     setScore(0)
     setCombo(0)
+    setMaxCombo(0)
+    setAccuracy(100)
     setYoutubeUrl('')
     setAudioFile(null)
     setShowSongSelection(true)
-    gameStateRef.current.blocks = []
-    gameStateRef.current.nextBlockIndex = 0
+    gameStateRef.current.circles = []
+    gameStateRef.current.activeCircles = []
   }
 
   return (
@@ -360,7 +433,7 @@ function JumpGame({ onBack }) {
         ← Back to Games
       </button>
 
-      <h1 className="jump-game__title">Jump Rhythm</h1>
+      <h1 className="jump-game__title">Rhythm Circle</h1>
 
       {showSongSelection && (
         <SongSelection
@@ -374,10 +447,11 @@ function JumpGame({ onBack }) {
         <div className="jump-game__setup">
           <div className="jump-game__instructions">
             <h3>How to Play:</h3>
-            <p>• Press LEFT ARROW or A to jump left</p>
-            <p>• Press RIGHT ARROW or D to jump right</p>
-            <p>• Jump onto blocks in rhythm with the music</p>
-            <p>• Wrong key press = Game Over!</p>
+            <p>• Click on circles as they appear</p>
+            <p>• Time your clicks when the approach circle matches the hit circle</p>
+            <p>• Perfect timing = 300 points, Great = 100 points, Good = 50 points</p>
+            <p>• Build combos for bonus points!</p>
+            <p>• Miss = combo reset</p>
           </div>
 
           <div className="jump-game__high-score">
@@ -398,8 +472,8 @@ function JumpGame({ onBack }) {
               <span className="jump-game__stat-value">{combo}x</span>
             </div>
             <div className="jump-game__stat">
-              <span className="jump-game__stat-label">High:</span>
-              <span className="jump-game__stat-value">{highScore}</span>
+              <span className="jump-game__stat-label">Accuracy:</span>
+              <span className="jump-game__stat-value">{accuracy}%</span>
             </div>
           </div>
 
@@ -419,9 +493,16 @@ function JumpGame({ onBack }) {
 
             {gameState === 'gameover' && (
               <div className="jump-game__gameover">
-                <h2>Game Over!</h2>
+                <h2>Song Complete!</h2>
                 <p className="jump-game__final-score">Final Score: {score}</p>
-                <p className="jump-game__final-combo">Max Combo: {combo}x</p>
+                <p className="jump-game__final-combo">Max Combo: {maxCombo}x</p>
+                <p className="jump-game__accuracy">Accuracy: {accuracy}%</p>
+                <div className="jump-game__hit-stats">
+                  <div>Perfect: {gameStateRef.current.hits.perfect}</div>
+                  <div>Great: {gameStateRef.current.hits.great}</div>
+                  <div>Good: {gameStateRef.current.hits.good}</div>
+                  <div>Miss: {gameStateRef.current.hits.miss}</div>
+                </div>
                 {score === highScore && score > 0 && (
                   <p className="jump-game__new-record">🎉 New High Score! 🎉</p>
                 )}
@@ -430,23 +511,6 @@ function JumpGame({ onBack }) {
                 </button>
               </div>
             )}
-          </div>
-
-          <div className="jump-game__controls">
-            <button
-              className="jump-game__control-btn jump-game__control-btn--left"
-              onClick={() => handleJump(0)}
-              disabled={gameState !== 'playing'}
-            >
-              ← LEFT
-            </button>
-            <button
-              className="jump-game__control-btn jump-game__control-btn--right"
-              onClick={() => handleJump(1)}
-              disabled={gameState !== 'playing'}
-            >
-              RIGHT →
-            </button>
           </div>
         </div>
       )}

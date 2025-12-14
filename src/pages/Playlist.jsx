@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { getYouTubeThumbnail } from '../utils/youtube'
 import './Playlist.scss'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
@@ -119,7 +120,17 @@ function Playlist({ playlistId }) {
                 onClick={() => handleSongClick(song)}
               >
                 <div className="playlist-song-number">{index + 1}</div>
-                <div className="playlist-song-cover-small">🎵</div>
+                <div className="playlist-song-cover-small">
+                  {getYouTubeThumbnail(song.youtube_url) ? (
+                    <img
+                      src={getYouTubeThumbnail(song.youtube_url)}
+                      alt={song.name}
+                      className="playlist-song-thumbnail"
+                    />
+                  ) : (
+                    <span className="playlist-song-icon">🎵</span>
+                  )}
+                </div>
                 <div className="playlist-song-details">
                   <h3 className="playlist-song-title">{song.name}</h3>
                   <p className="playlist-song-artist">{song.artist_name}</p>

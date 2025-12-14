@@ -4,6 +4,8 @@ import './Profile.scss'
 import './Subscription.scss'
 import Subscription from './Subscription'
 
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+
 function Profile({ userId }) {
   const { user } = useAuth()
   const [profileData, setProfileData] = useState(null)
@@ -15,6 +17,10 @@ function Profile({ userId }) {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('overview') // 'overview', 'rewards', or 'subscription'
+
+  // Displayed rewards state
+  const [displayedBadge, setDisplayedBadge] = useState(null)
+  const [displayedTitle, setDisplayedTitle] = useState(null)
 
   // Subscription state
   const [billingCycle, setBillingCycle] = useState('monthly') // 'monthly' or 'yearly'
@@ -31,7 +37,7 @@ function Profile({ userId }) {
       features: [
         'Access to basic playlists',
         'Play rhythm game with ads',
-        'Play dino game with ads',
+        'Play georunner game with ads',
         'Standard audio quality',
         'Limited song uploads',
         'Community playlists access'
@@ -157,8 +163,8 @@ function Profile({ userId }) {
       if (stats.rhythmHighScore >= 10000) {
         earnedBadges.push({ id: 'rhythm_master', name: 'Rhythm Master', description: '10,000+ rhythm score', icon: '🎵', rarity: 'epic', earnedAt: new Date().toISOString() })
       }
-      if (stats.dinoHighScore >= 5000) {
-        earnedBadges.push({ id: 'dino_champion', name: 'Dino Champion', description: '5,000+ dino score', icon: '🦖', rarity: 'epic', earnedAt: new Date().toISOString() })
+      if (stats.georunnerHighScore >= 5000) {
+        earnedBadges.push({ id: 'georunner_champion', name: 'GeoRunner Champion', description: '5,000+ georunner score', icon: '🔷', rarity: 'epic', earnedAt: new Date().toISOString() })
       }
 
       // Title conditions
@@ -258,8 +264,8 @@ function Profile({ userId }) {
         },
         {
           id: 4,
-          username: 'DinoSlayer',
-          avatar: '🦖',
+          username: 'GeoRunner',
+          avatar: '🔷',
           level: 12,
           totalScore: 38900,
           favoriteArtists: ['Imagine Dragons', 'Fall Out Boy', 'Panic! At The Disco'],
@@ -269,7 +275,7 @@ function Profile({ userId }) {
             { id: 12, name: 'High Hopes', artist: 'Panic! At The Disco', plays: 142 }
           ],
           recentBadges: [
-            { id: 'dino_champion', name: 'Dino Champion', icon: '🦖', rarity: 'epic' },
+            { id: 'georunner_champion', name: 'GeoRunner Champion', icon: '🔷', rarity: 'epic' },
             { id: 'first_game', name: 'First Steps', icon: '🎮', rarity: 'common' }
           ],
           lastActive: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days ago
@@ -299,11 +305,71 @@ function Profile({ userId }) {
 
       setFriends(mockFriends)
       setError(null)
+
+      // Fetch displayed rewards
+      await fetchDisplayedRewards()
     } catch (err) {
       console.error('Error fetching profile data:', err)
       setError('Failed to load profile data')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const fetchDisplayedRewards = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/displayed-rewards/${profileUserId}`)
+      if (response.ok) {
+        const data = await response.json()
+        setDisplayedBadge(data.displayedBadge)
+        setDisplayedTitle(data.displayedTitle)
+      }
+    } catch (err) {
+      console.error('Error fetching displayed rewards:', err)
+    }
+  }
+
+  const handleSetDisplayedBadge = async (badgeId) => {
+    try {
+      // Toggle: if already displayed, set to null
+      const newBadgeId = displayedBadge === badgeId ? null : badgeId
+
+      const response = await fetch(`${API_URL}/api/displayed-rewards/${profileUserId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayedBadge: newBadgeId,
+          displayedTitle
+        })
+      })
+
+      if (response.ok) {
+        setDisplayedBadge(newBadgeId)
+      }
+    } catch (err) {
+      console.error('Error updating displayed badge:', err)
+    }
+  }
+
+  const handleSetDisplayedTitle = async (titleId) => {
+    try {
+      // Toggle: if already displayed, set to null
+      const newTitleId = displayedTitle === titleId ? null : titleId
+
+      const response = await fetch(`${API_URL}/api/displayed-rewards/${profileUserId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayedBadge,
+          displayedTitle: newTitleId
+        })
+      })
+
+      if (response.ok) {
+        setDisplayedTitle(newTitleId)
+      }
+    } catch (err) {
+      console.error('Error updating displayed title:', err)
     }
   }
 
@@ -396,14 +462,14 @@ function Profile({ userId }) {
     {
       label: 'Rhythm Games',
       value: stats.rhythmGamesPlayed,
-      subValue: `High Score: ${stats.rhythmHighScore.toLocaleString()}`,
+      subValue: `High Score: ${(stats.rhythmHighScore || 0).toLocaleString()}`,
       icon: '🎵'
     },
     {
-      label: 'Dino Games',
-      value: stats.dinoGamesPlayed,
-      subValue: `High Score: ${stats.dinoHighScore.toLocaleString()}`,
-      icon: '🦖'
+      label: 'GeoRunner Games',
+      value: stats.georunnerGamesPlayed,
+      subValue: `High Score: ${(stats.georunnerHighScore || 0).toLocaleString()}`,
+      icon: '🔷'
     },
     {
       label: 'Accuracy',
@@ -610,6 +676,12 @@ function Profile({ userId }) {
                     <p className="reward-description">{badge.description}</p>
                     <span className="reward-rarity">{badge.rarity}</span>
                     <span className="reward-earned">Earned {formatDate(badge.earnedAt)}</span>
+                    <button
+                      className={`set-display-btn ${displayedBadge === badge.id ? 'active' : ''}`}
+                      onClick={() => handleSetDisplayedBadge(badge.id)}
+                    >
+                      {displayedBadge === badge.id ? '✓ Displayed' : 'Set as Display'}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -633,6 +705,12 @@ function Profile({ userId }) {
                       <p className="title-description">{title.description}</p>
                     </div>
                     <span className="title-rarity">{title.rarity}</span>
+                    <button
+                      className={`set-display-btn ${displayedTitle === title.id ? 'active' : ''}`}
+                      onClick={() => handleSetDisplayedTitle(title.id)}
+                    >
+                      {displayedTitle === title.id ? '✓ Displayed' : 'Set as Display'}
+                    </button>
                   </div>
                 ))}
               </div>

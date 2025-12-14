@@ -3,31 +3,13 @@
 .discover-container {
   min-height: 100vh;
   padding-bottom: 60px;
-  background: linear-gradient(180deg,
-    rgba(30, 30, 40, 1) 0%,
-    rgba(15, 15, 20, 1) 50%,
-    rgba(10, 10, 15, 1) 100%
-  );
+  background: transparent;
   position: relative;
   overflow-x: hidden;
 
-  &::before {
-    content: '';
-    position: fixed;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background:
-      radial-gradient(circle at 20% 20%, rgba(168, 218, 220, 0.1) 0%, transparent 40%),
-      radial-gradient(circle at 80% 80%, rgba(179, 156, 208, 0.08) 0%, transparent 40%),
-      radial-gradient(circle at 50% 50%, rgba(255, 193, 204, 0.05) 0%, transparent 50%);
-    animation: ambientFloat 20s ease-in-out infinite;
-    z-index: 0;
-    pointer-events: none;
-  }
-
-  > * {
+  // Remove z-index constraint on children to allow modals to appear on top
+  .discover-header,
+  .discover-content {
     position: relative;
     z-index: 1;
   }
@@ -46,12 +28,7 @@
 }
 
 .discover-header {
-  background: linear-gradient(
-    180deg,
-    rgba(168, 218, 220, 0.15) 0%,
-    rgba(168, 218, 220, 0.08) 30%,
-    transparent 100%
-  );
+    background: transparent;
   padding: 40px 20px 30px;
   position: relative;
   overflow: hidden;

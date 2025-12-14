@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Carousel from '../components/Carousel'
 import { useAuth } from '../contexts/AuthContext'
+import { getYouTubeThumbnail } from '../utils/youtube'
 import './Home.scss'
 
 const API_URL = 'http://localhost:3002'
@@ -28,7 +29,9 @@ function Home() {
         const response = await fetch(endpoint)
 
         if (!response.ok) {
-          throw new Error('Failed to fetch home page data')
+          console.error('Failed to fetch home page data, using empty state')
+          setError(null)
+          return
         }
 
         const data = await response.json()
@@ -51,7 +54,7 @@ function Home() {
             youtubeUrl: s.youtube_url,
             icon: s.icon_emoji || '🎵',
             cover: s.cover_emoji || '🎵',
-            image: s.cover_image_url
+            image: getYouTubeThumbnail(s.youtube_url) || s.cover_image_url
           })),
           featuredArtists: data.featuredArtists.map(a => ({
             id: a.id,
@@ -112,6 +115,12 @@ function Home() {
   const handleGenreClick = (genre) => {
     // Navigate to playlists page with genre filter
     console.log('Genre clicked:', genre)
+  }
+
+  const handleEventClick = (event) => {
+    // Navigate to event detail page
+    window.history.pushState({}, '', `/event/${event.id}`)
+    window.dispatchEvent(new PopStateEvent('popstate'))
   }
 
   if (loading) {

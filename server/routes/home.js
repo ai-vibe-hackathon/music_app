@@ -33,12 +33,12 @@ router.get('/', async (req, res) => {
       // Featured Artists
       query(
         `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
-                a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
+                a.image_url, a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
          FROM artists a
          LEFT JOIN songs s ON a.id = s.artist_id
          WHERE a.is_featured = true
          GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
-                  a.created_at, a.updated_at
+                  a.image_url, a.created_at, a.updated_at
          ORDER BY a.created_at DESC
          LIMIT 15`,
         []
@@ -48,7 +48,7 @@ router.get('/', async (req, res) => {
       query(
         `SELECT g.*, COUNT(DISTINCT p.id) as playlist_count
          FROM genres g
-         LEFT JOIN playlists p ON g.id = p.genre_id
+         LEFT JOIN playlists p ON g.name = p.genre
          WHERE g.is_featured = true
          GROUP BY g.id
          ORDER BY g.name ASC
@@ -116,12 +116,12 @@ router.get('/featured-artists', async (req, res) => {
   try {
     const result = await query(
       `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
-              a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
+              a.image_url, a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
        FROM artists a
        LEFT JOIN songs s ON a.id = s.artist_id
        WHERE a.is_featured = true
        GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
-                a.created_at, a.updated_at
+                a.image_url, a.created_at, a.updated_at
        ORDER BY a.created_at DESC
        LIMIT 15`,
       []
@@ -140,7 +140,7 @@ router.get('/featured-genres', async (req, res) => {
     const result = await query(
       `SELECT g.*, COUNT(DISTINCT ps.playlist_id) as playlist_count
        FROM genres g
-       LEFT JOIN playlists p ON g.id = p.genre_id
+       LEFT JOIN playlists p ON g.name = p.genre
        LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
        WHERE g.is_featured = true
        GROUP BY g.id
@@ -212,12 +212,12 @@ router.get('/all/:userId?', async (req, res) => {
       // Featured Artists
       query(
         `SELECT a.id, a.name, a.genre, a.icon AS icon_emoji, a.bio, a.is_featured,
-                a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
+                a.image_url, a.created_at, a.updated_at, COUNT(DISTINCT s.id) as song_count
          FROM artists a
          LEFT JOIN songs s ON a.id = s.artist_id
          WHERE a.is_featured = true
          GROUP BY a.id, a.name, a.genre, a.icon, a.bio, a.is_featured,
-                  a.created_at, a.updated_at
+                  a.image_url, a.created_at, a.updated_at
          ORDER BY a.created_at DESC
          LIMIT 15`,
         []
@@ -225,11 +225,10 @@ router.get('/all/:userId?', async (req, res) => {
 
       // Featured Genres
       query(
-        `SELECT g.*, COUNT(DISTINCT p.id) as playlist_count
+        `SELECT g.id, g.name, g.description, g.icon, g.icon, g.is_featured, g.created_at, g.updated_at,
+                0 as playlist_count
          FROM genres g
-         LEFT JOIN playlists p ON g.id = p.genre_id
          WHERE g.is_featured = true
-         GROUP BY g.id
          ORDER BY g.name ASC
          LIMIT 12`,
         []
@@ -239,9 +238,9 @@ router.get('/all/:userId?', async (req, res) => {
       userId ? query(
         `SELECT p.*, COUNT(ps.song_id) as song_count, MAX(ufp.favorited_at) as favorited_at
          FROM playlists p
-         INNER JOIN user_favorite_playlists ufp ON p.id = ufp.playlist_id
+         INNER JOIN user_favorite_playlists ufp ON p.id::text = ufp.playlist_id::text
          LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
-         WHERE ufp.user_id = $1
+         WHERE ufp.user_id = $1::uuid
          GROUP BY p.id
          ORDER BY MAX(ufp.favorited_at) DESC
          LIMIT 20`,

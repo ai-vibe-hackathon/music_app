@@ -1,7 +1,93 @@
 import express from 'express'
 import { query } from '../db.js'
+import { fetchArtistImage, generatePlaceholderImage } from '../utils/artistImageFetcher.js'
 
 const router = express.Router()
+
+// Fetch and update artist images
+router.post('/fetch-images', async (req, res) => {
+  try {
+    // Get all artists without images
+    const artistsResult = await query(
+      `SELECT id, name FROM artists WHERE image_url IS NULL OR image_url = ''`,
+      []
+    )
+
+    const artists = artistsResult.rows
+    const updated = []
+    const failed = []
+
+    console.log(`Fetching images for ${artists.length} artists...`)
+
+    // Process artists in batches to avoid rate limiting
+    for (const artist of artists) {
+      try {
+        const imageUrl = await fetchArtistImage(artist.name)
+
+        await query(
+          `UPDATE artists SET image_url = $1, updated_at = NOW() WHERE id = $2`,
+          [imageUrl, artist.id]
+        )
+
+        updated.push({ id: artist.id, name: artist.name, imageUrl })
+        console.log(`✓ Updated image for ${artist.name}`)
+
+        // Add small delay to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 500))
+      } catch (error) {
+        console.error(`Failed to fetch image for ${artist.name}:`, error)
+        failed.push({ id: artist.id, name: artist.name, error: error.message })
+      }
+    }
+
+    res.json({
+      success: true,
+      message: `Updated ${updated.length} artist images`,
+      updated,
+      failed
+    })
+  } catch (error) {
+    console.error('Error fetching artist images:', error)
+    res.status(500).json({ error: 'Failed to fetch artist images' })
+  }
+})
+
+// Update a specific artist's image
+router.post('/:id/update-image', async (req, res) => {
+  try {
+    const { id } = req.params
+
+    // Get artist
+    const artistResult = await query(
+      `SELECT id, name FROM artists WHERE id = $1`,
+      [id]
+    )
+
+    if (artistResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Artist not found' })
+    }
+
+    const artist = artistResult.rows[0]
+    const imageUrl = await fetchArtistImage(artist.name)
+
+    await query(
+      `UPDATE artists SET image_url = $1, updated_at = NOW() WHERE id = $2`,
+      [imageUrl, id]
+    )
+
+    res.json({
+      success: true,
+      artist: {
+        id: artist.id,
+        name: artist.name,
+        imageUrl
+      }
+    })
+  } catch (error) {
+    console.error('Error updating artist image:', error)
+    res.status(500).json({ error: 'Failed to update artist image' })
+  }
+})
 
 // Get all artists
 router.get('/', async (req, res) => {

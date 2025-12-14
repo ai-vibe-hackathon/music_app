@@ -15,10 +15,10 @@ CREATE TABLE IF NOT EXISTS mashups (
   description TEXT,
   song1_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
   song2_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
-  -- Which song provides vocals (1 or 2)
-  vocal_source INTEGER NOT NULL CHECK (vocal_source IN (1, 2)),
-  -- Which song provides instrumentals (1 or 2)
-  instrumental_source INTEGER NOT NULL CHECK (instrumental_source IN (1, 2)),
+  -- Which song provides vocals (song ID)
+  vocal_source INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+  -- Which song provides instrumentals (song ID)
+  instrumental_source INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
   -- Storage path for generated mashup
   audio_path TEXT,
   -- Processing status: pending, processing, completed, failed
@@ -26,14 +26,11 @@ CREATE TABLE IF NOT EXISTS mashups (
   error_message TEXT,
   duration INTEGER,
   plays_count INTEGER DEFAULT 0,
+  compatibility_score DECIMAL(5, 2) DEFAULT 0,
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT different_songs CHECK (song1_id != song2_id),
-  CONSTRAINT valid_sources CHECK (
-    (vocal_source = 1 AND instrumental_source = 2) OR
-    (vocal_source = 2 AND instrumental_source = 1)
-  )
+  CONSTRAINT different_songs CHECK (song1_id != song2_id)
 );
 
 -- Create song_stems table to store separated audio tracks
@@ -80,8 +77,8 @@ CREATE OR REPLACE FUNCTION find_compatible_songs(
   limit_count INTEGER DEFAULT 10
 )
 RETURNS TABLE (
-  song_id INTEGER,
-  song_name VARCHAR(255),
+  id INTEGER,
+  name VARCHAR(255),
   artist_name VARCHAR(255),
   bpm DECIMAL(6, 2),
   musical_key VARCHAR(10),
@@ -93,7 +90,7 @@ BEGIN
   RETURN QUERY
   SELECT
     s.id,
-    s.name,
+    s.title as name,
     a.name as artist_name,
     s.bpm,
     s.musical_key,
@@ -117,7 +114,6 @@ BEGIN
     AND s.bpm IS NOT NULL
     AND s.musical_key IS NOT NULL
     AND ABS(s.bpm - target.bpm) <= bpm_tolerance
-    AND s.stems_generated = true -- Only songs with stems can be used for mashup
   ORDER BY compatibility_score DESC, bpm_diff ASC
   LIMIT limit_count;
 END;

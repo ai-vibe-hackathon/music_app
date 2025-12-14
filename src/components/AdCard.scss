@@ -1,0 +1,169 @@
+@import '../styles/theme';
+
+.ad-card-container {
+  position: relative;
+  width: 100%;
+  margin: 10px 0;
+}
+
+.ad-label {
+  position: absolute;
+  top: -8px;
+  left: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #666;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  z-index: 2;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.ad-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.15),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+
+  &:hover {
+    transform: translateY(-4px) scale(1.01);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.25),
+      0 0 20px rgba(255, 255, 255, 0.2);
+
+    .ad-cta-btn {
+      transform: translateX(4px);
+      background: rgba(255, 255, 255, 1);
+    }
+
+    .ad-shimmer {
+      animation: shimmer 1.5s infinite;
+    }
+  }
+}
+
+.ad-icon {
+  font-size: 3.5rem;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.ad-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: white;
+  z-index: 1;
+}
+
+.ad-title {
+  font-size: 1.4rem;
+  font-weight: 900;
+  margin: 0;
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.3),
+    0 0 20px rgba(255, 255, 255, 0.2);
+  line-height: 1.2;
+}
+
+.ad-description {
+  font-size: 1rem;
+  margin: 0;
+  opacity: 0.95;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  line-height: 1.4;
+}
+
+.ad-cta-btn {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.9);
+  color: #333;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 24px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  margin-top: 8px;
+
+  &:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.ad-shimmer {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+@keyframes shimmer {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 150%;
+  }
+}
+
+// Responsive
+@media (max-width: 768px) {
+  .ad-card {
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .ad-icon {
+    font-size: 2.5rem;
+  }
+
+  .ad-title {
+    font-size: 1.2rem;
+  }
+
+  .ad-description {
+    font-size: 0.9rem;
+  }
+
+  .ad-cta-btn {
+    padding: 8px 20px;
+    font-size: 0.9rem;
+  }
+}

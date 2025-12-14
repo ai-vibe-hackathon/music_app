@@ -51,10 +51,10 @@ const upload = multer({
 router.get('/', async (req, res) => {
   try {
     const result = await query(
-      `SELECT s.*, a.name as artist_name
+      `SELECT DISTINCT ON (s.id) s.*, a.name as artist_name
        FROM songs s
        LEFT JOIN artists a ON s.artist_id = a.id
-       ORDER BY s.name ASC`,
+       ORDER BY s.id, s.name ASC`,
       []
     )
     res.json(result.rows)
@@ -67,7 +67,7 @@ router.get('/', async (req, res) => {
 // Create a new song (multer disabled until package is installed)
 router.post('/', async (req, res) => {
   try {
-    const { name, artist_name, artist_id, youtube_url, difficulty, cover_image_url, source_type } = req.body
+    const { name, artist_name, artist_id, youtube_url, source_type } = req.body
 
     if (!name) {
       return res.status(400).json({ error: 'Song name is required' })
@@ -104,26 +104,15 @@ router.post('/', async (req, res) => {
       }
     }
 
-    // Determine the audio source
-    let audioUrl = youtube_url
-    if (source_type === 'upload' && req.file) {
-      // Store the relative path to the uploaded file
-      audioUrl = `/uploads/audio/${req.file.filename}`
-    }
-
-    // Create the song
+    // Create the song - using only columns that exist in the table
     const result = await query(
-      `INSERT INTO songs (name, artist_id, youtube_url, audio_file_path, source_type, difficulty, cover_image_url, is_featured)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, false)
+      `INSERT INTO songs (name, artist_id, youtube_url, is_featured)
+       VALUES ($1, $2, $3, false)
        RETURNING *`,
       [
         name,
         finalArtistId,
-        source_type === 'youtube' ? youtube_url : null,
-        source_type === 'upload' ? audioUrl : null,
-        source_type || 'youtube',
-        difficulty || 'medium',
-        cover_image_url || null
+        source_type === 'youtube' ? youtube_url : null
       ]
     )
 

@@ -58,7 +58,7 @@
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 16px;
   backdrop-filter: blur(10px);
   box-shadow:
@@ -76,6 +76,14 @@
     height: 100%;
     background: linear-gradient(90deg, transparent, rgba(255, 184, 0, 0.15), transparent);
     transition: left 0.5s;
+  }
+
+  &.selected {
+    background: linear-gradient(135deg, rgba(255, 59, 59, 0.25) 0%, rgba(139, 0, 255, 0.25) 100%);
+    border-color: rgba(255, 184, 0, 0.7);
+    box-shadow:
+      0 0 30px rgba(255, 184, 0, 0.6),
+      0 8px 24px rgba(255, 59, 59, 0.5);
   }
 }
 
@@ -96,6 +104,12 @@
   opacity: 0.4;
   cursor: not-allowed;
   pointer-events: none;
+}
+
+.song-card-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 
 .song-icon {
@@ -127,6 +141,112 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+// Leaderboard in song card
+.song-leaderboard {
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid rgba(255, 184, 0, 0.3);
+  animation: slideDown 0.3s ease-out;
+
+  .leaderboard-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: white;
+    margin: 0 0 12px 0;
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: linear-gradient(135deg, #FFB800 0%, #FF3B3B 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .leaderboard-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .leaderboard-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 184, 0, 0.2);
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 184, 0, 0.4);
+    }
+
+    .entry-rank {
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #FFB800;
+      min-width: 40px;
+    }
+
+    .entry-name {
+      flex: 1;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: white;
+      margin: 0 12px;
+    }
+
+    .entry-score {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: rgba(255, 184, 0, 0.9);
+      text-align: right;
+    }
+  }
+
+  .play-song-btn {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(135deg, #FF3B3B 0%, #8B00FF 100%);
+    border: 2px solid rgba(255, 184, 0, 0.5);
+    border-radius: 10px;
+    color: white;
+    font-size: 1rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 12px rgba(255, 59, 59, 0.4);
+
+    &:hover {
+      background: linear-gradient(135deg, #FF5555 0%, #9B10FF 100%);
+      border-color: rgba(255, 184, 0, 0.8);
+      box-shadow: 0 6px 20px rgba(255, 59, 59, 0.6);
+      transform: translateY(-2px);
+    }
+
+    &:active {
+      transform: translateY(0);
+    }
+  }
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 500px;
+  }
 }
 
 .loading-overlay {

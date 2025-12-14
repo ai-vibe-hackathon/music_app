@@ -121,8 +121,23 @@ fi
 
 # Clean up any orphaned containers that might cause conflicts
 echo "  Cleaning up any orphaned containers..."
+# Remove named containers
 docker rm -f opheleon_postgres opheleon_redis opheleon_backend opheleon_frontend opheleon_pgadmin opheleon_redis_commander \
     opheleon-database-dev opheleon-redis-dev opheleon-backend-dev opheleon-frontend-dev 2>/dev/null || true
+
+# Find and remove all redis and postgres containers (including unnamed ones)
+REDIS_CONTAINERS=$(docker ps -a --filter "ancestor=redis:7-alpine" --format "{{.ID}}")
+if [ -n "$REDIS_CONTAINERS" ]; then
+    echo "  Removing all Redis containers to clear state..."
+    echo "$REDIS_CONTAINERS" | xargs docker rm -f 2>/dev/null || true
+fi
+
+POSTGRES_CONTAINERS=$(docker ps -a --filter "ancestor=postgres:16-alpine" --format "{{.ID}}")
+if [ -n "$POSTGRES_CONTAINERS" ]; then
+    echo "  Removing all Postgres containers to clear state..."
+    echo "$POSTGRES_CONTAINERS" | xargs docker rm -f 2>/dev/null || true
+fi
+
 echo -e "${GREEN}✓ Cleanup complete${NC}\n"
 
 # Kill any processes using the required ports
@@ -148,8 +163,17 @@ echo "  Building services (this may take a while)..."
 $COMPOSE_CMD -f $COMPOSE_FILE build --progress=plain 2>&1 | grep -E "^#|^=>|FINISHED|ERROR" || true
 
 echo ""
-echo "  Starting services..."
-$COMPOSE_CMD -f $COMPOSE_FILE up -d 2>&1
+echo "  Starting services in stages to avoid orphan container bugs..."
+
+# Stage 1: Start database and Redis first
+echo "  Stage 1: Starting database and Redis..."
+$COMPOSE_CMD -f $COMPOSE_FILE up -d database redis 2>&1 | tail -5 || true
+sleep 2
+
+# Stage 2: Start backend and frontend
+echo "  Stage 2: Starting backend and frontend..."
+$COMPOSE_CMD -f $COMPOSE_FILE up -d backend frontend 2>&1 | tail -5 || true
+sleep 1
 
 echo -e "${GREEN}✓ All services started${NC}\n"
 

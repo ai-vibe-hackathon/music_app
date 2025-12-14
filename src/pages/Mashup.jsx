@@ -108,8 +108,16 @@ function Mashup() {
       })
 
       if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to create mashup')
+        let errorMessage = 'Failed to create mashup'
+        try {
+          const errorData = await response.json()
+          errorMessage = errorData.error || errorMessage
+        } catch (parseError) {
+          // If response is not JSON, use the response text
+          const errorText = await response.text()
+          errorMessage = errorText || `Server error: ${response.status} ${response.statusText}`
+        }
+        throw new Error(errorMessage)
       }
 
       const data = await response.json()
@@ -133,6 +141,17 @@ function Mashup() {
   const handleBackClick = () => {
     window.history.pushState({}, '', '/')
     window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  const handlePlayMashup = async (mashup) => {
+    // For now, we'll just log the mashup
+    // In a real implementation, you would:
+    // 1. Check if the mashup has an audio file
+    // 2. Play it using an audio player component
+    console.log('Playing mashup:', mashup)
+
+    // Placeholder: Alert user about the mashup
+    alert(`Playing: ${mashup.name}\n\nSongs:\n- ${mashup.song1_name} by ${mashup.artist1_name}\n- ${mashup.song2_name} by ${mashup.artist2_name}\n\nCompatibility: ${mashup.compatibility_score}%`)
   }
 
   const getCompatibilityScore = (song) => {
@@ -270,27 +289,77 @@ function Mashup() {
         </div>
       </div>
 
-      {/* Previous Mashups */}
-      {mashups.length > 0 && (
-        <div className="mashups-section">
-          <h2>Previous Mashups</h2>
-          <div className="mashups-list">
+      {/* Created Mashups Section */}
+      <div className="mashups-section">
+        <h2 className="mashups-title">
+          🎼 Created Mashups
+          {mashups.length > 0 && <span className="mashups-count">({mashups.length})</span>}
+        </h2>
+
+        {mashups.length > 0 ? (
+          <div className="mashups-grid">
             {mashups.map(mashup => (
-              <div key={mashup.id} className="mashup-item">
-                <div className="mashup-info">
-                  <h3>{mashup.title}</h3>
-                  <p className="mashup-meta">
-                    Created {new Date(mashup.created_at).toLocaleDateString()}
-                  </p>
+              <div key={mashup.id} className="mashup-card">
+                <div className="mashup-card-header">
+                  <div className="mashup-icon">🎧</div>
+                  <div className={`mashup-compatibility ${getCompatibilityClass(mashup.compatibility_score)}`}>
+                    {mashup.compatibility_score}%
+                  </div>
                 </div>
-                <div className={`mashup-score ${getCompatibilityClass(mashup.compatibility_score)}`}>
-                  {mashup.compatibility_score}% Compatible
+
+                <div className="mashup-card-body">
+                  <h3 className="mashup-title">{mashup.name}</h3>
+                  <p className="mashup-description">{mashup.description}</p>
+
+                  <div className="mashup-songs">
+                    <div className="mashup-song">
+                      <span className="song-label">Song 1:</span>
+                      <span className="song-name">{mashup.song1_name}</span>
+                      <span className="artist-name">{mashup.artist1_name}</span>
+                    </div>
+                    <div className="mashup-divider">×</div>
+                    <div className="mashup-song">
+                      <span className="song-label">Song 2:</span>
+                      <span className="song-name">{mashup.song2_name}</span>
+                      <span className="artist-name">{mashup.artist2_name}</span>
+                    </div>
+                  </div>
+
+                  <div className="mashup-meta">
+                    <span className="meta-item">
+                      📅 {new Date(mashup.created_at).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric'
+                      })}
+                    </span>
+                    {mashup.plays_count > 0 && (
+                      <span className="meta-item">
+                        ▶️ {mashup.plays_count} {mashup.plays_count === 1 ? 'play' : 'plays'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mashup-card-footer">
+                  <button
+                    onClick={() => handlePlayMashup(mashup)}
+                    className="play-mashup-button"
+                  >
+                    ▶️ Listen
+                  </button>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="mashups-empty">
+            <div className="empty-icon">🎵</div>
+            <p className="empty-message">No mashups created yet</p>
+            <p className="empty-hint">Select 2 songs above to create your first mashup!</p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

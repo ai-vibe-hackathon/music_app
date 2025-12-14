@@ -8,6 +8,9 @@ import playlistsRoutes from './routes/playlists.js'
 import songsRoutes from './routes/songs.js'
 import artistsRoutes from './routes/artists.js'
 import mashupRoutes from './routes/mashup.js'
+import displayedRewardsRoutes from './routes/displayedRewards.js'
+import eventsRoutes from './routes/events.js'
+import rhythmNotesRoutes from './routes/rhythm-notes.js'
 // Use real YouTube routes with play-dl for streaming actual videos
 import youtubeRoutes from './routes/youtube-real.js'
 
@@ -42,6 +45,7 @@ app.use(cors({
 }))
 
 app.use(express.json())
+app.use(express.urlencoded({ extended: true }))
 
 // Serve static files from public directory
 app.use('/static', express.static('public'))
@@ -69,6 +73,15 @@ app.use('/api/artists', artistsRoutes)
 
 // Mashup routes
 app.use('/api/mashup', mashupRoutes)
+
+// Displayed rewards routes
+app.use('/api/displayed-rewards', displayedRewardsRoutes)
+
+// Events routes
+app.use('/api/events', eventsRoutes)
+
+// Rhythm notes routes (for saving/loading note maps)
+app.use('/api/rhythm-notes', rhythmNotesRoutes)
 
 // YouTube routes (for rhythm game features)
 app.use('/', youtubeRoutes)

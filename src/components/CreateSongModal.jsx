@@ -9,7 +9,6 @@ function CreateSongModal({ isOpen, onClose, onSongCreated }) {
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [audioFile, setAudioFile] = useState(null)
   const [sourceType, setSourceType] = useState('youtube') // 'youtube' or 'upload'
-  const [difficulty, setDifficulty] = useState('medium')
   const [coverImageUrl, setCoverImageUrl] = useState('')
   const [artists, setArtists] = useState([])
   const [selectedArtistId, setSelectedArtistId] = useState(null)
@@ -95,58 +94,45 @@ function CreateSongModal({ isOpen, onClose, onSongCreated }) {
       setError(null)
       setUploadProgress(0)
 
-      const formData = new FormData()
-      formData.append('name', name.trim())
-      formData.append('difficulty', difficulty)
+      const payload = {
+        name: name.trim(),
+        source_type: sourceType
+      }
 
       if (useExistingArtist) {
-        formData.append('artist_id', selectedArtistId)
+        payload.artist_id = selectedArtistId
       } else {
-        formData.append('artist_name', artistName.trim())
+        payload.artist_name = artistName.trim()
       }
 
       if (sourceType === 'youtube') {
-        formData.append('youtube_url', youtubeUrl.trim())
-        formData.append('source_type', 'youtube')
-      } else {
-        formData.append('audio_file', audioFile)
-        formData.append('source_type', 'upload')
+        payload.youtube_url = youtubeUrl.trim()
       }
 
       if (coverImageUrl.trim()) {
-        formData.append('cover_image_url', coverImageUrl.trim())
+        payload.cover_image_url = coverImageUrl.trim()
       }
 
-      const xhr = new XMLHttpRequest()
-
-      // Track upload progress
-      xhr.upload.addEventListener('progress', (e) => {
-        if (e.lengthComputable) {
-          const percentComplete = Math.round((e.loaded / e.total) * 100)
-          setUploadProgress(percentComplete)
-        }
+      const response = await fetch(`${API_URL}/api/songs`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
       })
 
-      // Handle response
-      const response = await new Promise((resolve, reject) => {
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            resolve(JSON.parse(xhr.responseText))
-          } else {
-            reject(new Error(JSON.parse(xhr.responseText).error || 'Failed to create song'))
-          }
-        }
-        xhr.onerror = () => reject(new Error('Network error'))
-        xhr.open('POST', `${API_URL}/api/songs`)
-        xhr.send(formData)
-      })
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to create song')
+      }
+
+      const data = await response.json()
 
       // Reset form
       setName('')
       setArtistName('')
       setYoutubeUrl('')
       setAudioFile(null)
-      setDifficulty('medium')
       setCoverImageUrl('')
       setSelectedArtistId(null)
       setUseExistingArtist(false)
@@ -155,7 +141,7 @@ function CreateSongModal({ isOpen, onClose, onSongCreated }) {
 
       // Notify parent component
       if (onSongCreated) {
-        onSongCreated(response)
+        onSongCreated(data)
       }
 
       onClose()
@@ -177,8 +163,6 @@ function CreateSongModal({ isOpen, onClose, onSongCreated }) {
   }
 
   if (!isOpen) return null
-
-  const difficultyOptions = ['easy', 'medium', 'hard']
 
   return (
     <div className="song-modal-overlay" onClick={onClose}>
@@ -313,23 +297,6 @@ function CreateSongModal({ isOpen, onClose, onSongCreated }) {
               )}
             </div>
           )}
-
-          <div className="song-form-row">
-            <div className="song-form-group">
-              <label htmlFor="difficulty">Difficulty</label>
-              <select
-                id="difficulty"
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value)}
-              >
-                {difficultyOptions.map((level) => (
-                  <option key={level} value={level}>
-                    {level.charAt(0).toUpperCase() + level.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
 
           <div className="song-form-group">
             <label htmlFor="cover-image">Cover Image URL (Optional)</label>

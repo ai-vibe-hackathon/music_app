@@ -1,0 +1,128 @@
+@import '../styles/theme';
+
+.events-notification-banner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 32px;
+  margin: 0 auto 20px;
+  width: 100vw;
+  background: linear-gradient(
+    135deg,
+    rgba(168, 218, 220, 0.15) 0%,
+    rgba(179, 156, 208, 0.15) 100%
+  );
+  border: 2px solid rgba(168, 218, 220, 0.4);
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(10px);
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.1) 50%,
+      transparent 100%
+    );
+    animation: bannerShine 3s infinite;
+  }
+
+  &:hover {
+    background: linear-gradient(
+      135deg,
+      rgba(168, 218, 220, 0.25) 0%,
+      rgba(179, 156, 208, 0.25) 100%
+    );
+    border-color: rgba(168, 218, 220, 0.6);
+    box-shadow: 0 4px 16px rgba(168, 218, 220, 0.3);
+
+    .banner-arrow {
+      transform: translateX(8px);
+    }
+  }
+}
+
+@keyframes bannerShine {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 200%;
+  }
+}
+
+.banner-icon {
+  font-size: 3rem;
+  animation: bounce 2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.banner-content {
+  flex: 1;
+}
+
+.banner-title {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: $white;
+  margin-bottom: 6px;
+}
+
+.banner-description {
+  font-size: 1rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin: 0;
+}
+
+.banner-arrow {
+  font-size: 2rem;
+  color: rgba(168, 218, 220, 0.8);
+  transition: transform 0.3s ease;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .events-notification-banner {
+    padding: 16px 24px;
+    gap: 16px;
+    margin: 16px;
+  }
+
+  .banner-icon {
+    font-size: 2rem;
+  }
+
+  .banner-title {
+    font-size: 1.2rem;
+  }
+
+  .banner-description {
+    font-size: 0.9rem;
+  }
+
+  .banner-arrow {
+    font-size: 1.5rem;
+  }
+}

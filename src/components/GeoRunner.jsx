@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import './DinoGame.scss'
+import './GeoRunner.scss'
 import SongSelection from './SongSelection'
 import { useCoins } from '../contexts/CoinsContext'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
-function DinoGame() {
+function GeoRunner() {
   const { addCoins } = useCoins()
   const [gameStarted, setGameStarted] = useState(false)
   const [score, setScore] = useState(0)
@@ -19,7 +19,8 @@ function DinoGame() {
   const [loadingProgress, setLoadingProgress] = useState('')
   const [isPlaying, setIsPlaying] = useState(false)
   const [countdown, setCountdown] = useState(null)
-  const [leaderboard, setLeaderboard] = useState([])
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
 
   const canvasRef = useRef(null)
   const animationRef = useRef(null)
@@ -34,23 +35,29 @@ function DinoGame() {
     high: [],
     lastBeatTime: 0
   })
-  const spawnedBeatsRef = useRef(new Set()) // Track which AI beats have spawned obstacles
+  const spawnedBeatsRef = useRef(new Set())
   const gameStateRef = useRef({
-    dino: {
-      x: 50,
-      lane: 1, // 0 = top lane, 1 = middle lane, 2 = bottom lane
-      width: 40,
-      height: 50
+    player: {
+      x: 100,
+      y: 300,
+      width: 35,
+      height: 35,
+      velocityY: 0,
+      isJumping: false,
+      rotation: 0
     },
     obstacles: [],
     score: 0,
-    gameSpeed: 8
+    gameSpeed: 6,
+    gravity: 0.8,
+    jumpPower: -15,
+    groundY: 300
   })
 
   const CANVAS_WIDTH = 800
   const CANVAS_HEIGHT = 400
-  const LANE_HEIGHT = 100
-  const LANE_Y_POSITIONS = [50, 150, 250] // Y positions for top, middle, and bottom lanes
+  const GROUND_Y = 340
+  const CEILING_Y = 40
 
   const SAMPLE_TRACKS = [
     {
@@ -72,47 +79,6 @@ function DinoGame() {
       url: '/sample3.mp3'
     }
   ]
-
-  // Generate simulated leaderboard
-  const generateLeaderboard = (currentScore) => {
-    const names = [
-      'SpeedDemon', 'DinoMaster', 'LaneSwitch', 'RhythmRunner', 'BeatDodger',
-      'FastFingers', 'MusicalDino', 'GrooveRunner', 'SwiftSwap', 'TempoTracker'
-    ]
-
-    // Generate 5 random scores around the player's score
-    const baseScores = [
-      Math.floor(currentScore * 1.4 + Math.random() * 3000),
-      Math.floor(currentScore * 1.2 + Math.random() * 2000),
-      Math.floor(currentScore * 0.9 + Math.random() * 1500),
-      Math.floor(currentScore * 0.75 + Math.random() * 1000),
-      Math.floor(currentScore * 0.5 + Math.random() * 500)
-    ]
-
-    const leaderboardData = baseScores.map((score, index) => ({
-      rank: index + 1,
-      name: names[Math.floor(Math.random() * names.length)],
-      score: score,
-      isPlayer: false
-    }))
-
-    // Add player to leaderboard
-    leaderboardData.push({
-      rank: 0,
-      name: 'You',
-      score: currentScore,
-      isPlayer: true
-    })
-
-    // Sort by score and assign ranks
-    leaderboardData.sort((a, b) => b.score - a.score)
-    leaderboardData.forEach((entry, index) => {
-      entry.rank = index + 1
-    })
-
-    // Return top 5
-    return leaderboardData.slice(0, 5)
-  }
 
   const handleFileUpload = (event) => {
     const file = event.target.files[0]
@@ -174,7 +140,6 @@ function DinoGame() {
       const info = await infoResponse.json()
       setLoadingProgress(`Analyzing: ${info.title}...`)
 
-      // Generate beat timestamps using Madmom for obstacle spawning
       const notesController = new AbortController()
       const notesTimeoutId = setTimeout(() => notesController.abort(), 120000)
 
@@ -187,7 +152,6 @@ function DinoGame() {
       if (notesResponse.ok) {
         const notesData = await notesResponse.json()
         if (notesData.success) {
-          // Extract unique timestamps for obstacle spawning (don't care about lanes)
           const timestamps = [...new Set(notesData.notes.map(n => n.timestamp))].sort((a, b) => a - b)
           generatedBeats = timestamps
           console.log(`Loaded ${generatedBeats.length} AI-generated beat timestamps for obstacles`)
@@ -212,14 +176,12 @@ function DinoGame() {
       setLoadingProgress('')
       setIsLoadingYoutube(false)
 
-      // Store AI-generated beats for obstacle spawning
       if (generatedBeats.length > 0) {
         window.aiGeneratedBeats = generatedBeats
       } else {
         window.aiGeneratedBeats = null
       }
 
-      // Start countdown and auto-play
       startCountdown()
 
     } catch (error) {
@@ -238,12 +200,10 @@ function DinoGame() {
     setCountdown(3)
   }
 
-  // Countdown effect
   useEffect(() => {
     if (countdown === null) return
 
     if (countdown === 0) {
-      // Start playing
       setGameStarted(true)
       if (audioRef.current) {
         audioRef.current.play()
@@ -268,7 +228,6 @@ function DinoGame() {
       audioRef.current.play()
       setIsPlaying(true)
 
-      // Start the game automatically when audio plays
       if (!gameStarted && !gameOver) {
         setGameStarted(true)
       }
@@ -283,16 +242,14 @@ function DinoGame() {
     if (audioRef.current) {
       audioRef.current.pause()
       setIsPlaying(false)
-      // Optionally pause the game too
       setGameStarted(false)
     }
   }
 
   const handleStop = () => {
     if (audioRef.current) {
-      // Award coins based on score before resetting
       if (score > 0) {
-        const coinsEarned = Math.floor(score / 50) // 1 coin per 50 points
+        const coinsEarned = Math.floor(score / 50)
         addCoins(coinsEarned)
       }
 
@@ -303,7 +260,6 @@ function DinoGame() {
       setGameOver(false)
       setScore(0)
 
-      // Reset spawned beats tracking
       spawnedBeatsRef.current.clear()
     }
   }
@@ -344,13 +300,12 @@ function DinoGame() {
   }, [audioFile])
 
   useEffect(() => {
-    const savedHighScore = localStorage.getItem('dinoHighScore')
+    const savedHighScore = localStorage.getItem('rhythmRunnerHighScore')
     if (savedHighScore) {
       setHighScore(parseInt(savedHighScore))
     }
   }, [])
 
-  // Initialize audio context and analyzer when audio is ready
   useEffect(() => {
     if (!audioRef.current || !audioFile) return
 
@@ -380,7 +335,6 @@ function DinoGame() {
   }, [audioFile])
 
   useEffect(() => {
-    // Don't initialize game if song selection is showing
     if (showSongSelection) return
 
     const canvas = canvasRef.current
@@ -392,15 +346,17 @@ function DinoGame() {
     let frameCount = 0
 
     const resetGame = () => {
-      gameState.dino.lane = 1 // Start in middle lane
+      gameState.player.y = GROUND_Y
+      gameState.player.velocityY = 0
+      gameState.player.isJumping = false
+      gameState.player.rotation = 0
       gameState.obstacles = []
       gameState.score = 0
-      gameState.gameSpeed = 8
+      gameState.gameSpeed = 6
       setScore(0)
       setGameOver(false)
-      spawnedBeatsRef.current.clear() // Reset AI beat tracking
+      spawnedBeatsRef.current.clear()
 
-      // Reset audio to beginning and start playing
       if (audioRef.current) {
         audioRef.current.currentTime = 0
         audioRef.current.play()
@@ -408,29 +364,8 @@ function DinoGame() {
       }
     }
 
-    const switchLaneUp = () => {
-      if (gameStarted && !gameOver && gameState.dino.lane > 0) {
-        gameState.dino.lane -= 1
-      }
-    }
-
-    const switchLaneDown = () => {
-      if (gameStarted && !gameOver && gameState.dino.lane < 2) {
-        gameState.dino.lane += 1
-      }
-    }
-
     const handleKeyDown = (e) => {
-      if (e.code === 'Space') {
-        e.preventDefault()
-        if (!gameStarted) {
-          setGameStarted(true)
-          resetGame()
-        } else if (gameOver) {
-          setGameStarted(true)
-          resetGame()
-        }
-      } else if (e.code === 'ArrowUp') {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault()
         if (!gameStarted) {
           setGameStarted(true)
@@ -439,57 +374,71 @@ function DinoGame() {
           setGameStarted(true)
           resetGame()
         } else {
-          switchLaneUp()
-        }
-      } else if (e.code === 'ArrowDown') {
-        e.preventDefault()
-        if (!gameStarted) {
-          setGameStarted(true)
-          resetGame()
-        } else if (gameOver) {
-          setGameStarted(true)
-          resetGame()
-        } else {
-          switchLaneDown()
+          gameState.player.isJumping = true
         }
       }
     }
 
-    const handleClick = () => {
+    const handleKeyUp = (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault()
+        gameState.player.isJumping = false
+      }
+    }
+
+    let isMouseDown = false
+
+    const handleMouseDown = (e) => {
+      e.preventDefault()
+      isMouseDown = true
       if (!gameStarted) {
         setGameStarted(true)
         resetGame()
       } else if (gameOver) {
         setGameStarted(true)
         resetGame()
+      } else {
+        gameState.player.isJumping = true
       }
-      // Remove lane switching on click to avoid conflicts with keyboard
     }
 
-    const spawnObstacle = (lane = null) => {
-      // If lane is not specified, randomly choose one from 0-2
-      const obstacleLane = lane !== null ? lane : Math.floor(Math.random() * 3)
-      gameState.obstacles.push({
-        x: CANVAS_WIDTH,
-        lane: obstacleLane,
-        width: 30,
-        height: 40,
-        type: 'obstacle'
-      })
+    const handleMouseUp = (e) => {
+      e.preventDefault()
+      isMouseDown = false
+      gameState.player.isJumping = false
     }
 
-    const checkCollision = (dino, obstacle) => {
-      // Only check collision if dino and obstacle are in the same lane
-      if (dino.lane !== obstacle.lane) return false
+    const spawnObstacle = (type = 'spike') => {
+      const obstacleType = type || (Math.random() < 0.5 ? 'spike' : 'block')
 
-      const dinoY = LANE_Y_POSITIONS[dino.lane]
-      const obstacleY = LANE_Y_POSITIONS[obstacle.lane]
+      if (obstacleType === 'spike') {
+        gameState.obstacles.push({
+          x: CANVAS_WIDTH,
+          y: GROUND_Y,
+          width: 30,
+          height: 30,
+          type: 'spike'
+        })
+      } else {
+        const height = 40 + Math.floor(Math.random() * 60)
+        gameState.obstacles.push({
+          x: CANVAS_WIDTH,
+          y: GROUND_Y - height,
+          width: 40,
+          height: height,
+          type: 'block'
+        })
+      }
+    }
+
+    const checkCollision = (player, obstacle) => {
+      const padding = 3
 
       return (
-        dino.x < obstacle.x + obstacle.width - 5 &&
-        dino.x + dino.width - 5 > obstacle.x &&
-        dinoY < obstacleY + obstacle.height - 5 &&
-        dinoY + dino.height - 5 > obstacleY
+        player.x + padding < obstacle.x + obstacle.width - padding &&
+        player.x + player.width - padding > obstacle.x + padding &&
+        player.y + padding < obstacle.y + obstacle.height - padding &&
+        player.y + player.height - padding > obstacle.y + padding
       )
     }
 
@@ -500,17 +449,14 @@ function DinoGame() {
       const dataArray = dataArrayRef.current
       const bufferLength = dataArray.length
 
-      // Define frequency bands
       const bassData = dataArray.slice(0, 20)
       const midData = dataArray.slice(20, 50)
       const highData = dataArray.slice(80, 110)
 
-      // Calculate average energy for each band
       const bassAvg = bassData.reduce((sum, val) => sum + val, 0) / bassData.length
       const midAvg = midData.reduce((sum, val) => sum + val, 0) / midData.length
       const highAvg = highData.reduce((sum, val) => sum + val, 0) / highData.length
 
-      // Track spectral flux (change in spectrum)
       let spectralFlux = 0
       if (previousSpectrumRef.current) {
         for (let i = 0; i < bufferLength; i++) {
@@ -520,33 +466,28 @@ function DinoGame() {
       }
       previousSpectrumRef.current = new Uint8Array(dataArray)
 
-      // Update beat history
       const beatHistory = beatHistoryRef.current
       beatHistory.bass.push(bassAvg)
       beatHistory.mid.push(midAvg)
       beatHistory.high.push(highAvg)
 
-      // Keep only last 40 frames for history
       if (beatHistory.bass.length > 40) {
         beatHistory.bass.shift()
         beatHistory.mid.shift()
         beatHistory.high.shift()
       }
 
-      // Calculate historical averages
       const avgBass = beatHistory.bass.reduce((sum, val) => sum + val, 0) / beatHistory.bass.length
       const avgMid = beatHistory.mid.reduce((sum, val) => sum + val, 0) / beatHistory.mid.length
       const avgHigh = beatHistory.high.reduce((sum, val) => sum + val, 0) / beatHistory.high.length
 
-      // Calculate relative energy for each band
       const bassEnergy = bassAvg / (avgBass + 1)
       const midEnergy = midAvg / (avgMid + 1)
       const highEnergy = highAvg / (avgHigh + 1)
 
-      // Detect beat if energy spike is significant
-      const beatThreshold = 1.2 // Lowered from 1.3 to make beats more sensitive
+      const beatThreshold = 1.2
       const timeSinceLastBeat = Date.now() - beatHistory.lastBeatTime
-      const minTimeBetweenBeats = 150 // Reduced from 250ms to allow more frequent obstacles
+      const minTimeBetweenBeats = 150
 
       const isBeat = (
         (bassEnergy > beatThreshold || midEnergy > beatThreshold || highEnergy > beatThreshold) &&
@@ -566,11 +507,11 @@ function DinoGame() {
       animationRef.current = requestAnimationFrame(gameLoop)
       frameCount++
 
-      // Clear canvas with cyberpunk black background
+      // Dark background
       ctx.fillStyle = '#0a0a0f'
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
 
-      // Draw cyberpunk grid pattern
+      // Grid pattern
       ctx.strokeStyle = 'rgba(0, 255, 255, 0.05)'
       ctx.lineWidth = 1
       for (let x = 0; x < CANVAS_WIDTH; x += 40) {
@@ -586,99 +527,86 @@ function DinoGame() {
         ctx.stroke()
       }
 
-      // Draw lanes with neon glow
-      ctx.strokeStyle = '#00FFFF'
-      ctx.lineWidth = 2
-      ctx.shadowBlur = 15
+      // Ground and ceiling with neon glow
+      ctx.fillStyle = '#00FFFF'
+      ctx.shadowBlur = 20
       ctx.shadowColor = '#00FFFF'
+      ctx.fillRect(0, GROUND_Y + 35, CANVAS_WIDTH, CANVAS_HEIGHT - GROUND_Y - 35)
 
-      // Top lane border (top)
-      ctx.beginPath()
-      ctx.moveTo(0, 25)
-      ctx.lineTo(CANVAS_WIDTH, 25)
-      ctx.stroke()
-
-      // Top lane border (bottom) / Middle lane border (top)
-      ctx.beginPath()
-      ctx.moveTo(0, 125)
-      ctx.lineTo(CANVAS_WIDTH, 125)
-      ctx.stroke()
-
-      // Middle lane border (bottom) / Bottom lane border (top)
-      ctx.beginPath()
-      ctx.moveTo(0, 225)
-      ctx.lineTo(CANVAS_WIDTH, 225)
-      ctx.stroke()
-
-      // Bottom lane border (bottom)
-      ctx.beginPath()
-      ctx.moveTo(0, 325)
-      ctx.lineTo(CANVAS_WIDTH, 325)
-      ctx.stroke()
-
-      // Draw lane dividers (dashed lines with magenta)
-      ctx.setLineDash([10, 10])
-      ctx.strokeStyle = '#FF00FF'
+      ctx.fillStyle = '#FF00FF'
       ctx.shadowColor = '#FF00FF'
-      ctx.shadowBlur = 10
-      ctx.lineWidth = 1
-
-      // Top-Middle divider
-      ctx.beginPath()
-      ctx.moveTo(0, 125)
-      ctx.lineTo(CANVAS_WIDTH, 125)
-      ctx.stroke()
-
-      // Middle-Bottom divider
-      ctx.beginPath()
-      ctx.moveTo(0, 225)
-      ctx.lineTo(CANVAS_WIDTH, 225)
-      ctx.stroke()
-
-      ctx.setLineDash([])
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CEILING_Y)
       ctx.shadowBlur = 0
 
       if (!gameStarted) {
-        // Show start message with cyberpunk styling
         ctx.fillStyle = '#00FFFF'
         ctx.shadowBlur = 20
         ctx.shadowColor = '#00FFFF'
         ctx.font = 'bold 24px Orbitron, monospace'
         ctx.textAlign = 'center'
-        ctx.fillText('Press SPACE to Start', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20)
+        ctx.fillText('Press SPACE or CLICK to Start', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 - 20)
         ctx.fillStyle = '#FF00FF'
         ctx.shadowColor = '#FF00FF'
         ctx.shadowBlur = 15
         ctx.font = '18px Orbitron, monospace'
-        ctx.fillText('Use UP/DOWN arrows to switch lanes', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 15)
+        ctx.fillText('Hold to fly, release to fall', CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2 + 15)
         ctx.shadowBlur = 0
       }
 
       if (gameStarted && !gameOver) {
-        // Spawn obstacles based on AI-generated beats or real-time beat detection
+        // Spawn obstacles
         if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current) {
-          // Use AI-generated beats for precise obstacle spawning
           const currentTime = audioRef.current.currentTime
-          const SPAWN_AHEAD_TIME = 2.5 // Spawn obstacles 2.5 seconds before they should hit
+          const SPAWN_AHEAD_TIME = 2.5
 
           window.aiGeneratedBeats.forEach((beatTime, index) => {
             if (!spawnedBeatsRef.current.has(index) && beatTime - currentTime <= SPAWN_AHEAD_TIME && beatTime > currentTime) {
               spawnedBeatsRef.current.add(index)
-              // Spawn 1-2 obstacles per beat for increased difficulty
-              const numObstacles = Math.random() < 0.4 ? 2 : 1
+              const numObstacles = Math.random() < 0.3 ? 2 : 1
               for (let i = 0; i < numObstacles; i++) {
-                spawnObstacle(Math.floor(Math.random() * 3))
+                spawnObstacle(Math.random() < 0.6 ? 'spike' : 'block')
               }
             }
           })
         } else {
-          // Fallback to real-time beat detection
           if (detectBeat()) {
-            // Spawn 1-2 obstacles per beat
-            const numObstacles = Math.random() < 0.3 ? 2 : 1
+            const numObstacles = Math.random() < 0.2 ? 2 : 1
             for (let i = 0; i < numObstacles; i++) {
               spawnObstacle()
             }
+          }
+        }
+
+        // Apply gravity and jump
+        if (gameState.player.isJumping) {
+          gameState.player.velocityY = gameState.jumpPower
+        } else {
+          gameState.player.velocityY += gameState.gravity
+        }
+
+        gameState.player.y += gameState.player.velocityY
+
+        // Rotation effect
+        if (gameState.player.isJumping) {
+          gameState.player.rotation = Math.min(gameState.player.rotation + 5, 45)
+        } else {
+          gameState.player.rotation = Math.max(gameState.player.rotation - 5, -45)
+        }
+
+        // Ground and ceiling collision
+        if (gameState.player.y >= GROUND_Y) {
+          gameState.player.y = GROUND_Y
+          gameState.player.velocityY = 0
+        }
+        if (gameState.player.y <= CEILING_Y) {
+          setGameOver(true)
+          if (audioRef.current) {
+            audioRef.current.pause()
+            setIsPlaying(false)
+          }
+          if (gameState.score > highScore) {
+            setHighScore(gameState.score)
+            localStorage.setItem('rhythmRunnerHighScore', gameState.score.toString())
           }
         }
 
@@ -686,22 +614,19 @@ function DinoGame() {
         gameState.obstacles.forEach((obstacle, index) => {
           obstacle.x -= gameState.gameSpeed
 
-          // Remove off-screen obstacles
           if (obstacle.x + obstacle.width < 0) {
             gameState.obstacles.splice(index, 1)
           }
 
-          // Check collision
-          if (checkCollision(gameState.dino, obstacle)) {
+          if (checkCollision(gameState.player, obstacle)) {
             setGameOver(true)
-            // Stop the audio when player dies
             if (audioRef.current) {
               audioRef.current.pause()
               setIsPlaying(false)
             }
             if (gameState.score > highScore) {
               setHighScore(gameState.score)
-              localStorage.setItem('dinoHighScore', gameState.score.toString())
+              localStorage.setItem('rhythmRunnerHighScore', gameState.score.toString())
             }
           }
         })
@@ -712,99 +637,61 @@ function DinoGame() {
 
         // Increase difficulty
         if (frameCount % 500 === 0) {
-          gameState.gameSpeed += 0.8
+          gameState.gameSpeed += 0.5
         }
       }
 
-      // Draw dino with neon glow
-      const dinoY = LANE_Y_POSITIONS[gameState.dino.lane]
+      // Draw player cube with rotation
+      ctx.save()
+      ctx.translate(gameState.player.x + gameState.player.width / 2, gameState.player.y + gameState.player.height / 2)
+      ctx.rotate((gameState.player.rotation * Math.PI) / 180)
 
-      // Dino body with cyan neon glow
+      // Cube body
       ctx.fillStyle = '#00FFFF'
-      ctx.shadowBlur = 20
+      ctx.shadowBlur = 25
       ctx.shadowColor = '#00FFFF'
-      ctx.fillRect(gameState.dino.x, dinoY, gameState.dino.width, gameState.dino.height)
+      ctx.fillRect(-gameState.player.width / 2, -gameState.player.height / 2, gameState.player.width, gameState.player.height)
 
-      // Dino eye with bright neon green
-      ctx.fillStyle = '#00FF9D'
-      ctx.shadowBlur = 15
-      ctx.shadowColor = '#00FF9D'
-      ctx.fillRect(gameState.dino.x + 30, dinoY + 10, 5, 5)
-
-      // Dino legs (simple animation) with cyan
-      const legOffset = frameCount % 20 < 10 ? 0 : 5
-      ctx.fillStyle = '#00FFFF'
-      ctx.shadowBlur = 15
-      ctx.shadowColor = '#00FFFF'
-      ctx.fillRect(gameState.dino.x + 10, dinoY + gameState.dino.height, 8, 10 + legOffset)
-      ctx.fillRect(gameState.dino.x + 25, dinoY + gameState.dino.height, 8, 10 - legOffset)
-
+      // Inner cube detail
+      ctx.fillStyle = '#0a0a0f'
       ctx.shadowBlur = 0
+      ctx.fillRect(-gameState.player.width / 4, -gameState.player.height / 4, gameState.player.width / 2, gameState.player.height / 2)
 
-      // Draw obstacles with magenta neon glow
+      ctx.restore()
+
+      // Draw obstacles
       gameState.obstacles.forEach(obstacle => {
-        const obstacleY = LANE_Y_POSITIONS[obstacle.lane]
-        ctx.fillStyle = '#FF00FF'
-        ctx.shadowBlur = 20
-        ctx.shadowColor = '#FF00FF'
-        ctx.fillRect(obstacle.x, obstacleY, obstacle.width, obstacle.height)
+        if (obstacle.type === 'spike') {
+          // Draw triangle spike
+          ctx.fillStyle = '#FF00FF'
+          ctx.shadowBlur = 20
+          ctx.shadowColor = '#FF00FF'
+          ctx.beginPath()
+          ctx.moveTo(obstacle.x + obstacle.width / 2, obstacle.y)
+          ctx.lineTo(obstacle.x, obstacle.y + obstacle.height)
+          ctx.lineTo(obstacle.x + obstacle.width, obstacle.y + obstacle.height)
+          ctx.closePath()
+          ctx.fill()
+        } else {
+          // Draw block
+          ctx.fillStyle = '#FF00FF'
+          ctx.shadowBlur = 20
+          ctx.shadowColor = '#FF00FF'
+          ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height)
+        }
       })
       ctx.shadowBlur = 0
 
-      // Draw lane indicators for upcoming beats with neon green
-      if (window.aiGeneratedBeats && window.aiGeneratedBeats.length > 0 && audioRef.current && gameStarted && !gameOver) {
-        const currentTime = audioRef.current.currentTime
-        const INDICATOR_WINDOW = 3.0 // Show indicators for beats within 3 seconds
-
-        window.aiGeneratedBeats.forEach((beatTime) => {
-          const timeUntilBeat = beatTime - currentTime
-
-          if (timeUntilBeat > 0 && timeUntilBeat <= INDICATOR_WINDOW) {
-            // Calculate position based on time (right to left movement)
-            const indicatorX = CANVAS_WIDTH - 50 + ((INDICATOR_WINDOW - timeUntilBeat) / INDICATOR_WINDOW) * (CANVAS_WIDTH - 100)
-
-            // Calculate opacity based on proximity
-            const proximity = 1 - (timeUntilBeat / INDICATOR_WINDOW)
-            const opacity = 0.3 + (proximity * 0.7)
-
-            // Draw indicator line with neon green
-            ctx.strokeStyle = `rgba(0, 255, 157, ${opacity})`
-            ctx.shadowBlur = 15
-            ctx.shadowColor = '#00FF9D'
-            ctx.lineWidth = 3
-            ctx.setLineDash([5, 5])
-            ctx.beginPath()
-            ctx.moveTo(indicatorX, 50)
-            ctx.lineTo(indicatorX, 250)
-            ctx.stroke()
-            ctx.setLineDash([])
-            ctx.shadowBlur = 0
-
-            // Draw "SWITCH!" text when very close (< 0.5 seconds)
-            if (timeUntilBeat < 0.5) {
-              ctx.fillStyle = `rgba(0, 255, 157, ${opacity})`
-              ctx.shadowBlur = 20
-              ctx.shadowColor = '#00FF9D'
-              ctx.font = 'bold 18px Orbitron, monospace'
-              ctx.textAlign = 'center'
-              ctx.fillText('SWITCH!', indicatorX, 30)
-              ctx.shadowBlur = 0
-            }
-          }
-        })
-      }
-
-      // Draw score with cyan neon
+      // Draw score
       ctx.fillStyle = '#00FFFF'
       ctx.shadowBlur = 15
       ctx.shadowColor = '#00FFFF'
       ctx.font = 'bold 24px Orbitron, monospace'
       ctx.textAlign = 'right'
       ctx.fillText(`HI ${highScore.toString().padStart(5, '0')} ${score.toString().padStart(5, '0')}`, CANVAS_WIDTH - 20, 30)
-
       ctx.shadowBlur = 0
 
-      // Game over message with cyberpunk styling
+      // Game over
       if (gameOver) {
         ctx.fillStyle = '#FF00FF'
         ctx.shadowBlur = 30
@@ -822,30 +709,29 @@ function DinoGame() {
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    canvas.addEventListener('click', handleClick)
+    window.addEventListener('keyup', handleKeyUp)
+    canvas.addEventListener('mousedown', handleMouseDown)
+    canvas.addEventListener('mouseup', handleMouseUp)
+    canvas.addEventListener('mouseleave', handleMouseUp)
     gameLoop()
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
-      canvas.removeEventListener('click', handleClick)
+      window.removeEventListener('keyup', handleKeyUp)
+      canvas.removeEventListener('mousedown', handleMouseDown)
+      canvas.removeEventListener('mouseup', handleMouseUp)
+      canvas.removeEventListener('mouseleave', handleMouseUp)
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current)
       }
     }
   }, [gameStarted, gameOver, highScore, showSongSelection])
 
-  // Update leaderboard when score changes
-  useEffect(() => {
-    if (score > 0 && gameStarted) {
-      setLeaderboard(generateLeaderboard(score))
-    }
-  }, [score, gameStarted])
-
   return (
-    <div className="dino-game-container">
+    <div className="geo-runner-container">
       {showSongSelection ? (
         <div className="full-page-song-selection">
-          <h1 className="game-title">Dino Runner</h1>
+          <h1 className="game-title">Rhythm Runner</h1>
           <SongSelection
             onSongSelect={(song) => {
               setYoutubeUrl(song.youtubeUrl)
@@ -857,27 +743,26 @@ function DinoGame() {
         </div>
       ) : (
         <>
-          <div className="dino-game-header">
-            <h1 className="dino-game-title">Dino Runner</h1>
+          <div className="geo-runner-header">
+            <h1 className="geo-runner-title">Rhythm Runner</h1>
             <button
               onClick={() => {
-                // Stop audio
                 if (audioRef.current) {
                   audioRef.current.pause()
                   audioRef.current.currentTime = 0
                   setIsPlaying(false)
                 }
-                // Reset game state
                 setGameStarted(false)
                 setGameOver(false)
                 setScore(0)
                 setCountdown(null)
                 spawnedBeatsRef.current.clear()
-                gameStateRef.current.dino.lane = 0
+                gameStateRef.current.player.y = GROUND_Y
+                gameStateRef.current.player.velocityY = 0
+                gameStateRef.current.player.isJumping = false
                 gameStateRef.current.obstacles = []
                 gameStateRef.current.score = 0
-                gameStateRef.current.gameSpeed = 5
-                // Go back to song selection
+                gameStateRef.current.gameSpeed = 6
                 setShowSongSelection(true)
                 setAudioFile(null)
                 setFileName('')
@@ -895,15 +780,14 @@ function DinoGame() {
             </div>
           </div>
 
-          <div className="dino-game-section">
-            {/* Game Content Wrapper */}
+          <div className="geo-runner-section">
             <div className="game-content-wrapper">
-              <div className="dino-game-wrapper">
+              <div className="geo-runner-wrapper">
                 <canvas
                   ref={canvasRef}
                   width={CANVAS_WIDTH}
                   height={CANVAS_HEIGHT}
-                  className="dino-canvas"
+                  className="georunner-canvas"
                 />
                 {countdown !== null && (
                   <div className="countdown-overlay">
@@ -917,7 +801,6 @@ function DinoGame() {
                     <button
                       onClick={() => {
                         setGameStarted(true)
-                        // Trigger reset through a custom event or direct call
                         if (audioRef.current) {
                           audioRef.current.currentTime = 0
                           audioRef.current.play()
@@ -925,42 +808,26 @@ function DinoGame() {
                         }
                         setGameOver(false)
                         setScore(0)
-                    spawnedBeatsRef.current.clear()
-                    gameStateRef.current.dino.lane = 0
-                    gameStateRef.current.obstacles = []
-                    gameStateRef.current.score = 0
-                    gameStateRef.current.gameSpeed = 5
-                  }}
-                  className="reset-btn"
-                >
-                  🔄 Restart Game
-                </button>
-              </div>
-            )}
-
-              <div className="dino-instructions">
-                <p>Press <strong>UP/DOWN</strong> arrows to {gameOver ? 'restart and ' : ''}switch lanes • Press <strong>SPACE</strong> to {gameOver ? 'restart' : 'start'}</p>
-              </div>
-            </div>
-
-            {/* Leaderboard */}
-            {leaderboard.length > 0 && (
-              <div className="leaderboard">
-                <h3 className="leaderboard-title">Top 5</h3>
-                <div className="leaderboard-entries">
-                  {leaderboard.map((entry, index) => (
-                    <div
-                      key={index}
-                      className={`leaderboard-entry ${entry.isPlayer ? 'player-entry' : ''}`}
+                        spawnedBeatsRef.current.clear()
+                        gameStateRef.current.player.y = GROUND_Y
+                        gameStateRef.current.player.velocityY = 0
+                        gameStateRef.current.player.isJumping = false
+                        gameStateRef.current.obstacles = []
+                        gameStateRef.current.score = 0
+                        gameStateRef.current.gameSpeed = 6
+                      }}
+                      className="reset-btn"
                     >
-                      <span className="entry-rank">#{entry.rank}</span>
-                      <span className="entry-name">{entry.name}</span>
-                      <span className="entry-score">{entry.score.toLocaleString()}</span>
-                    </div>
-                  ))}
+                      🔄 Restart Game
+                    </button>
+                  </div>
+                )}
+
+                <div className="georunner-instructions">
+                  <p>Hold <strong>SPACE/CLICK</strong> to {gameOver ? 'restart and ' : ''}fly • Release to fall</p>
                 </div>
               </div>
-            )}
+            </div>
           </div>
 
           {audioFile && (
@@ -978,11 +845,10 @@ function DinoGame() {
               }}
             />
           )}
-        </div>
-      </>
+        </>
       )}
     </div>
   )
 }
 
-export default DinoGame
+export default GeoRunner

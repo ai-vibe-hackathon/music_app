@@ -9,6 +9,9 @@ const execAsync = promisify(exec)
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+// Path to yt-dlp (uses containerized version by default)
+const YT_DLP_PATH = process.env.YT_DLP_PATH || 'yt-dlp'
+
 const router = express.Router()
 
 /**
@@ -26,7 +29,7 @@ router.get('/info', async (req, res) => {
     console.log('Fetching video info for:', url)
 
     // Use yt-dlp to get video info
-    const { stdout } = await execAsync(`yt-dlp --dump-json "${url}"`)
+    const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`)
     const videoInfo = JSON.parse(stdout)
 
     const response = {
@@ -63,7 +66,7 @@ router.get('/audio', async (req, res) => {
     console.log('Fetching audio stream for:', url)
 
     // Use yt-dlp to get the direct audio stream URL
-    const { stdout } = await execAsync(`yt-dlp -f bestaudio -g "${url}"`)
+    const { stdout } = await execAsync(`${YT_DLP_PATH} -f bestaudio -g "${url}"`)
     const streamUrl = stdout.trim()
 
     if (!streamUrl) {
@@ -217,64 +220,99 @@ router.get('/generate-notes', async (req, res) => {
 
     // If we don't have duration yet, fetch video info
     if (!duration) {
-      const { stdout } = await execAsync(`yt-dlp --dump-json "${url}"`)
+      const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`)
       const videoInfo = JSON.parse(stdout)
       duration = parseInt(videoInfo.duration)
     }
 
-    // Generate notes based on difficulty
-    const generateNotes = (difficulty, duration) => {
-      const notes = []
-      const lanes = 4 // 4 lanes for rhythm game
+    // Generate notes using AI beat detection or fallback to algorithmic generation
+    let notes = []
+    let usedAIDetection = false
 
-      let noteInterval
-      switch (difficulty) {
-        case 'easy':
-          noteInterval = 1.33 // 0.75 notes per second
-          break
-        case 'hard':
-          noteInterval = 0.33 // 3 notes per second
-          break
-        default: // medium
-          noteInterval = 0.67 // 1.5 notes per second
+    // Try AI beat detection first (madmom)
+    try {
+      const beatDetectorPath = path.join(__dirname, '..', 'beat_detector.py')
+      console.log('🎵 Running madmom AI beat detection...')
+
+      const { stdout, stderr } = await execAsync(
+        `python3 "${beatDetectorPath}" "${url}" ${difficulty}`,
+        { timeout: 180000 } // 3 minute timeout for beat detection
+      )
+
+      if (stderr) {
+        console.warn('Beat detector stderr:', stderr)
       }
 
-      // Priority cycle for note generation: drum -> bass -> guitar -> vocal
-      const priorityCycle = ['drum', 'bass', 'guitar', 'vocal']
-      let priorityIndex = 0
-      let lastLane = -1
+      const result = JSON.parse(stdout)
 
-      for (let timestamp = 2.0; timestamp < duration; timestamp += noteInterval) {
-        // Add some randomness to make it more interesting
-        const actualTime = timestamp + (Math.random() * 0.3 - 0.15)
-
-        // Get current priority in the cycle
-        const currentPriority = priorityCycle[priorityIndex % priorityCycle.length]
-
-        // Vary lanes but avoid repeating the same lane
-        let lane
-        if (lastLane === -1) {
-          lane = Math.floor(Math.random() * lanes)
-        } else {
-          const availableLanes = Array.from({length: lanes}, (_, i) => i).filter(l => l !== lastLane)
-          lane = availableLanes[Math.floor(Math.random() * availableLanes.length)]
-        }
-        lastLane = lane
-
-        notes.push({
-          time: parseFloat(actualTime.toFixed(2)),
-          timestamp: parseFloat(actualTime.toFixed(2)),
-          lane: lane,
-          type: currentPriority
-        })
-
-        priorityIndex++
+      if (result.success && result.notes && result.notes.length > 0) {
+        console.log(`✓ AI detected ${result.beat_count} beats, generated ${result.note_count} notes`)
+        notes = result.notes
+        usedAIDetection = true
+      } else {
+        console.warn('Beat detection returned no notes, falling back to algorithmic generation')
       }
-
-      return notes
+    } catch (error) {
+      console.warn('Beat detection failed:', error.message)
+      console.log('Falling back to algorithmic note generation')
     }
 
-    const notes = generateNotes(difficulty, duration)
+    // Fallback to algorithmic generation if AI detection failed
+    if (!usedAIDetection) {
+      const generateNotes = (difficulty, duration) => {
+        const notes = []
+        const lanes = 4 // 4 lanes for rhythm game
+
+        let noteInterval
+        switch (difficulty) {
+          case 'easy':
+            noteInterval = 1.33 // 0.75 notes per second
+            break
+          case 'hard':
+            noteInterval = 0.33 // 3 notes per second
+            break
+          default: // medium
+            noteInterval = 0.67 // 1.5 notes per second
+        }
+
+        // Priority cycle for note generation: drum -> bass -> guitar -> vocal
+        const priorityCycle = ['drum', 'bass', 'guitar', 'vocal']
+        let priorityIndex = 0
+        let lastLane = -1
+
+        for (let timestamp = 2.0; timestamp < duration; timestamp += noteInterval) {
+          // Add some randomness to make it more interesting
+          const actualTime = timestamp + (Math.random() * 0.3 - 0.15)
+
+          // Get current priority in the cycle
+          const currentPriority = priorityCycle[priorityIndex % priorityCycle.length]
+
+          // Vary lanes but avoid repeating the same lane
+          let lane
+          if (lastLane === -1) {
+            lane = Math.floor(Math.random() * lanes)
+          } else {
+            const availableLanes = Array.from({length: lanes}, (_, i) => i).filter(l => l !== lastLane)
+            lane = availableLanes[Math.floor(Math.random() * availableLanes.length)]
+          }
+          lastLane = lane
+
+          notes.push({
+            time: parseFloat(actualTime.toFixed(2)),
+            timestamp: parseFloat(actualTime.toFixed(2)),
+            lane: lane,
+            type: currentPriority
+          })
+
+          priorityIndex++
+        }
+
+        return notes
+      }
+
+      notes = generateNotes(difficulty, duration)
+      console.log(`Generated ${notes.length} notes using algorithmic fallback`)
+    }
 
     console.log(`✓ Generated ${notes.length} notes for ${duration}s video`)
 

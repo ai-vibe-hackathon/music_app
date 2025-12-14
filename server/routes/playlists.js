@@ -69,7 +69,7 @@ router.get('/favorites', async (req, res) => {
         true as is_favorited
       FROM user_favorite_playlists ufp
       JOIN playlists p ON p.id = ufp.playlist_id
-      LEFT JOIN genres g ON p.genre_id = g.id
+      LEFT JOIN genres g ON p.genre = g.name
       LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
       WHERE ufp.user_id = $1
       GROUP BY p.id, g.name, ufp.favorited_at
@@ -93,23 +93,44 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Title is required' })
     }
 
-    // Generate external_id
-    const external_id = `playlist_${Date.now()}_${Math.random().toString(36).substring(7)}`
+    // Find genre_id if genre name is provided
+    let genre_id = null
+    if (genre) {
+      const genreResult = await query(
+        `SELECT id FROM genres WHERE LOWER(name) = LOWER($1) LIMIT 1`,
+        [genre.trim()]
+      )
+      if (genreResult.rows.length > 0) {
+        genre_id = genreResult.rows[0].id
+      }
+    }
 
     // Create playlist
     const playlistResult = await query(
-      `INSERT INTO playlists (external_id, title, description, genre, cover_emoji, song_count, is_featured)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO playlists (name, description, genre_id, icon, is_featured)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [external_id, title, description || null, genre || null, cover_emoji || '🎵', song_ids.length, false]
+      [title, description || null, genre_id, cover_emoji || '🎵', false]
     )
 
     const playlist = playlistResult.rows[0]
 
+    // If song_ids were provided, add them to playlist_songs
+    if (song_ids && song_ids.length > 0) {
+      for (let i = 0; i < song_ids.length; i++) {
+        await query(
+          `INSERT INTO playlist_songs (playlist_id, song_id, position)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (playlist_id, song_id) DO NOTHING`,
+          [playlist.id, song_ids[i], i + 1]
+        )
+      }
+    }
+
     res.status(201).json(playlist)
   } catch (error) {
     console.error('Error creating playlist:', error)
-    res.status(500).json({ error: 'Failed to create playlist' })
+    res.status(500).json({ error: error.message || 'Failed to create playlist' })
   }
 })
 
@@ -155,7 +176,7 @@ router.get('/:id', async (req, res) => {
             WHERE ufp.playlist_id = p.id AND ufp.user_id = $1
           ) as is_favorited
         FROM playlists p
-        LEFT JOIN genres g ON p.genre_id = g.id
+        LEFT JOIN genres g ON p.genre = g.name
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         WHERE p.id = $2
         GROUP BY p.id, g.name
@@ -166,7 +187,7 @@ router.get('/:id', async (req, res) => {
       queryText = `
         SELECT p.*, g.name as genre_name, COUNT(ps.song_id) as song_count
         FROM playlists p
-        LEFT JOIN genres g ON p.genre_id = g.id
+        LEFT JOIN genres g ON p.genre = g.name
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         WHERE p.id = $1
         GROUP BY p.id, g.name

@@ -10,6 +10,7 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
   const [coverEmoji, setCoverEmoji] = useState('🎵')
   const [songs, setSongs] = useState([])
   const [selectedSongs, setSelectedSongs] = useState([])
+  const [searchQuery, setSearchQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [songsLoading, setSongsLoading] = useState(true)
@@ -44,6 +45,11 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
 
     if (!title.trim()) {
       setError('Please enter a playlist title')
+      return
+    }
+
+    if (selectedSongs.length === 0) {
+      setError('Please select at least one song')
       return
     }
 
@@ -105,16 +111,24 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
 
   const emojiOptions = ['🎵', '🎶', '🎸', '🎹', '🎤', '🎧', '🎼', '🎺', '🥁', '🎻', '🎷', '🔥', '⭐', '💎', '🌟', '✨']
 
+  // Filter songs based on search query
+  const filteredSongs = songs.filter(song => {
+    const query = searchQuery.toLowerCase()
+    const songName = (song.name || '').toLowerCase()
+    const artistName = (song.artist_name || '').toLowerCase()
+    return songName.includes(query) || artistName.includes(query)
+  })
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
+    <div className="playlist-modal-overlay" onClick={onClose}>
+      <div className="playlist-modal-content" onClick={(e) => e.stopPropagation()}>
+        <div className="playlist-modal-header">
           <h2>Create New Playlist</h2>
-          <button className="close-btn" onClick={onClose}>✕</button>
+          <button className="playlist-close-btn" onClick={onClose}>✕</button>
         </div>
 
         <form onSubmit={handleSubmit} className="playlist-form">
-          <div className="form-group">
+          <div className="playlist-form-group">
             <label htmlFor="title">Playlist Title *</label>
             <input
               id="title"
@@ -126,7 +140,7 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
             />
           </div>
 
-          <div className="form-group">
+          <div className="playlist-form-group">
             <label htmlFor="description">Description</label>
             <textarea
               id="description"
@@ -138,7 +152,7 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
           </div>
 
           <div className="form-row">
-            <div className="form-group">
+            <div className="playlist-form-group">
               <label htmlFor="genre">Genre</label>
               <input
                 id="genre"
@@ -149,7 +163,7 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
               />
             </div>
 
-            <div className="form-group">
+            <div className="playlist-form-group">
               <label>Cover Emoji</label>
               <div className="emoji-selector">
                 {emojiOptions.map((emoji) => (
@@ -166,15 +180,62 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
             </div>
           </div>
 
-          <div className="form-group">
-            <label>Select Songs (Optional)</label>
+          <div className="playlist-form-group">
+            <label>Select Songs *</label>
+
+            {/* Search input */}
+            <div className="song-search-container">
+              <input
+                type="text"
+                className="song-search-input"
+                placeholder="Search songs by name or artist..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Selected songs tags */}
+            {selectedSongs.length > 0 && (
+              <div className="selected-songs-tags">
+                {selectedSongs.map((songId) => {
+                  const song = songs.find(s => s.id === songId)
+                  if (!song) return null
+                  return (
+                    <div key={songId} className="song-tag">
+                      <span className="song-tag-name">{song.name}</span>
+                      <button
+                        type="button"
+                        className="song-tag-remove"
+                        onClick={() => toggleSongSelection(songId)}
+                        aria-label="Remove song"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
             {songsLoading ? (
               <p className="loading-text">Loading songs...</p>
-            ) : songs.length === 0 ? (
-              <p className="no-songs">No songs available</p>
+            ) : filteredSongs.length === 0 ? (
+              <p className="no-songs">
+                {searchQuery ? `No songs found matching "${searchQuery}"` : 'No songs available'}
+              </p>
             ) : (
-              <div className="songs-list">
-                {songs.map((song) => (
+              <div className="playlist-modal-songs-list">
+                {filteredSongs.map((song) => (
                   <div
                     key={song.id}
                     className={`song-item ${selectedSongs.includes(song.id) ? 'selected' : ''}`}
@@ -183,7 +244,7 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
                     <div className="song-checkbox">
                       {selectedSongs.includes(song.id) ? '✓' : ''}
                     </div>
-                    <div className="song-info">
+                    <div className="playlist-modal-song-info">
                       <div className="song-name">{song.name}</div>
                       <div className="song-artist">{song.artist_name || 'Unknown Artist'}</div>
                     </div>

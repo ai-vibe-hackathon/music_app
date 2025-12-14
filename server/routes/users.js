@@ -1,25 +1,8 @@
 import express from 'express'
-import pg from 'pg'
+import { query } from '../db.js'
 import { authenticateToken } from './auth.js'
 
 const router = express.Router()
-const { Pool } = pg
-
-// Create database connection pool
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://opheleon_user:opheleon_password@localhost:5432/opheleon',
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-})
-
-pool.on('connect', () => {
-  console.log('✓ Connected to PostgreSQL database')
-})
-
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle PostgreSQL client', err)
-})
 
 // =====================================================
 // GET /api/users/:id/profile - Get user profile
@@ -35,8 +18,6 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         u.username,
         u.email,
         u.created_at,
-        u.subscription_tier,
-        u.subscription_expires_at,
         uc.current_balance as coins,
         uc.total_earned,
         uc.total_spent,
@@ -52,7 +33,7 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
       WHERE u.id = $1
     `
 
-    const profileResult = await pool.query(profileQuery, [id])
+    const profileResult = await query(profileQuery, [id])
 
     if (profileResult.rows.length === 0) {
       return res.status(404).json({ error: 'User not found' })
@@ -77,9 +58,7 @@ router.get('/:id/profile', authenticateToken, async (req, res) => {
         id: profile.id,
         username: profile.username,
         email: profile.email,
-        createdAt: profile.created_at,
-        subscription_tier: profile.subscription_tier || 'free',
-        subscription_expires_at: profile.subscription_expires_at
+        createdAt: profile.created_at
       },
       coins: profile.coins || 0,
       stats: {
@@ -118,11 +97,10 @@ router.get('/:id/favorites', authenticateToken, async (req, res) => {
     const playlistsQuery = `
       SELECT
         p.id,
-        p.title,
+        p.name,
         p.description,
-        p.cover_image_url,
+        p.cover_emoji,
         p.song_count,
-        p.duration as total_duration,
         ufp.favorited_at
       FROM user_favorite_playlists ufp
       JOIN playlists p ON p.id = ufp.playlist_id
@@ -131,7 +109,7 @@ router.get('/:id/favorites', authenticateToken, async (req, res) => {
       LIMIT 20
     `
 
-    const playlistsResult = await pool.query(playlistsQuery, [id])
+    const playlistsResult = await query(playlistsQuery, [id])
 
     res.json({
       playlists: playlistsResult.rows,
@@ -155,18 +133,17 @@ router.get('/:id/genres', authenticateToken, async (req, res) => {
       SELECT
         g.id,
         g.name,
-        g.color,
         g.icon,
-        ug.listen_count,
+        g.icon,
         ug.preference_score
       FROM user_genres ug
-      JOIN genres g ON g.id = ug.genre_id
+      JOIN genres g ON g.name = ug.genre
       WHERE ug.user_id = $1
-      ORDER BY ug.preference_score DESC, ug.listen_count DESC
+      ORDER BY ug.preference_score DESC
       LIMIT 10
     `
 
-    const genresResult = await pool.query(genresQuery, [id])
+    const genresResult = await query(genresQuery, [id])
 
     res.json({
       genres: genresResult.rows
@@ -190,22 +167,16 @@ router.get('/:id/recent-games', authenticateToken, async (req, res) => {
         id,
         game_type,
         score,
-        duration,
-        difficulty,
-        perfect_hits,
-        great_hits,
-        good_hits,
-        missed_hits,
-        max_combo,
+        duration_seconds as duration,
         coins_earned,
-        played_at
+        started_at as played_at
       FROM game_sessions
       WHERE user_id = $1
-      ORDER BY played_at DESC
+      ORDER BY started_at DESC
       LIMIT $2
     `
 
-    const gamesResult = await pool.query(gamesQuery, [id, limit])
+    const gamesResult = await query(gamesQuery, [id, limit])
 
     res.json({
       recentGames: gamesResult.rows
@@ -244,7 +215,7 @@ router.get('/:id/stats/detailed', authenticateToken, async (req, res) => {
       WHERE u.id = $1
     `
 
-    const leaderboardResult = await pool.query(leaderboardQuery, [id])
+    const leaderboardResult = await query(leaderboardQuery, [id])
     const leaderboard = leaderboardResult.rows[0] || { rhythm_rank: null, dino_rank: null }
 
     res.json({
@@ -271,7 +242,7 @@ router.get('/:id/listening-history', authenticateToken, async (req, res) => {
     const playlistsQuery = `
       SELECT
         p.id,
-        p.title,
+        p.name,
         p.cover_image_url,
         upl.listen_count,
         upl.last_listened_at,
@@ -283,7 +254,7 @@ router.get('/:id/listening-history', authenticateToken, async (req, res) => {
       LIMIT $2
     `
 
-    const playlistsResult = await pool.query(playlistsQuery, [id, limit])
+    const playlistsResult = await query(playlistsQuery, [id, limit])
 
     res.json({
       mostListenedPlaylists: playlistsResult.rows,
@@ -314,7 +285,7 @@ router.patch('/:id/profile', authenticateToken, async (req, res) => {
         WHERE id = $2
         RETURNING id, username, email
       `
-      const result = await pool.query(updateQuery, [email, id])
+      const result = await query(updateQuery, [email, id])
 
       if (result.rows.length === 0) {
         return res.status(404).json({ error: 'User not found' })
@@ -332,6 +303,6 @@ router.patch('/:id/profile', authenticateToken, async (req, res) => {
   }
 })
 
-console.log('✓ User routes loaded with PostgreSQL connection')
+console.log('✓ User routes loaded')
 
 export default router

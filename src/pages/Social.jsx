@@ -1,6 +1,28 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import AdCard from '../components/AdCard'
 import './Social.scss'
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
+
+// Badge and Title definitions (shared with Profile.jsx)
+const BADGES = {
+  first_game: { name: 'First Steps', icon: '🎮', rarity: 'common' },
+  veteran: { name: 'Veteran Player', icon: '🎯', rarity: 'common' },
+  dedicated: { name: 'Dedicated', icon: '💪', rarity: 'uncommon' },
+  centurion: { name: 'Centurion', icon: '🏆', rarity: 'rare' },
+  sharpshooter: { name: 'Sharpshooter', icon: '🎯', rarity: 'rare' },
+  perfectionist: { name: 'Perfectionist', icon: '⭐', rarity: 'rare' },
+  rhythm_master: { name: 'Rhythm Master', icon: '🎵', rarity: 'epic' },
+  georunner_champion: { name: 'GeoRunner Champion', icon: '🔷', rarity: 'epic' }
+}
+
+const TITLES = {
+  maestro: { name: 'Maestro', condition: '50+ perfect games' },
+  perfectionist: { name: 'Perfectionist', condition: '95%+ accuracy average' },
+  legend: { name: 'Legend', condition: 'Top 100 player' },
+  rhythm_god: { name: 'Rhythm God', condition: 'Max level rhythm game' }
+}
 
 function Social() {
   const { user } = useAuth()
@@ -8,14 +30,15 @@ function Social() {
   const [commentText, setCommentText] = useState({})
   const [followedArtistsFromDB, setFollowedArtistsFromDB] = useState([])
   const [loadingArtists, setLoadingArtists] = useState(false)
+  const [displayedRewards, setDisplayedRewards] = useState({})
 
-  // Mock friends data with thumbnails
+  // Mock friends data with thumbnails (using actual user IDs from database)
   const friends = [
-    { id: 1, username: 'MusicLover42', avatar: '🎸', level: 15, isOnline: true },
-    { id: 2, username: 'BeatMaster99', avatar: '🎹', level: 22, isOnline: true },
-    { id: 3, username: 'RhythmQueen', avatar: '👑', level: 18, isOnline: false },
-    { id: 4, username: 'DinoSlayer', avatar: '🦖', level: 12, isOnline: false },
-    { id: 5, username: 'ProGamer2025', avatar: '🎮', level: 25, isOnline: true },
+    { id: '00000000-0000-0000-0000-000000000001', username: 'MusicLover42', avatar: '🎸', level: 15, isOnline: true },
+    { id: '00000000-0000-0000-0000-000000000002', username: 'BeatMaster99', avatar: '🎹', level: 22, isOnline: true },
+    { id: '00000000-0000-0000-0000-000000000003', username: 'RhythmQueen', avatar: '👑', level: 18, isOnline: false },
+    { id: '00000000-0000-0000-0000-000000000004', username: 'GeoRunner', avatar: '🔷', level: 12, isOnline: false },
+    { id: '550e8400-e29b-41d4-a716-446655440007', username: 'ProGamer2025', avatar: '🎮', level: 25, isOnline: true },
   ]
 
   // Mock followed artists data
@@ -76,6 +99,8 @@ function Social() {
     }
   ]
 
+  const ADS_INTERVAL = 3 // Show ad every 3 activities
+
   // Mock feed activities
   const [feedActivities, setFeedActivities] = useState([
     {
@@ -129,7 +154,7 @@ function Social() {
     },
     {
       id: 4,
-      userId: 1,
+      userId: '00000000-0000-0000-0000-000000000001',
       username: 'MusicLover42',
       avatar: '🎸',
       type: 'badge_earned',
@@ -143,7 +168,7 @@ function Social() {
     },
     {
       id: 5,
-      userId: 2,
+      userId: '00000000-0000-0000-0000-000000000002',
       username: 'BeatMaster99',
       avatar: '🎹',
       type: 'playlist_created',
@@ -155,7 +180,7 @@ function Social() {
     },
     {
       id: 6,
-      userId: 3,
+      userId: '00000000-0000-0000-0000-000000000003',
       username: 'RhythmQueen',
       avatar: '👑',
       type: 'song_favorited',
@@ -170,7 +195,7 @@ function Social() {
     },
     {
       id: 7,
-      userId: 5,
+      userId: '550e8400-e29b-41d4-a716-446655440007',
       username: 'ProGamer2025',
       avatar: '🎮',
       type: 'high_score',
@@ -181,24 +206,24 @@ function Social() {
       timestamp: new Date(Date.now() - 12 * 60 * 60 * 1000),
       reactions: { '🔥': 20, '🎉': 8, '👏': 5 },
       comments: [
-        { id: 1, username: 'DinoSlayer', avatar: '🦖', text: 'Insane score! 😱', timestamp: new Date(Date.now() - 11 * 60 * 60 * 1000) }
+        { id: 1, username: 'GeoRunner', avatar: '🔷', text: 'Insane score! 😱', timestamp: new Date(Date.now() - 11 * 60 * 60 * 1000) }
       ]
     },
     {
       id: 8,
-      userId: 4,
-      username: 'DinoSlayer',
-      avatar: '🦖',
+      userId: '00000000-0000-0000-0000-000000000004',
+      username: 'GeoRunner',
+      avatar: '🔷',
       type: 'title_earned',
       content: 'Earned a new title',
-      title: { name: 'Dino Champion', icon: '🦖', rarity: 'epic' },
+      title: { name: 'GeoRunner Champion', icon: '🔷', rarity: 'epic' },
       timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000),
       reactions: { '🎉': 10, '👏': 7 },
       comments: []
     },
     {
       id: 9,
-      userId: 1,
+      userId: '00000000-0000-0000-0000-000000000001',
       username: 'MusicLover42',
       avatar: '🎸',
       type: 'playlist_favorited',
@@ -209,6 +234,23 @@ function Social() {
       comments: []
     }
   ])
+
+  // Create feed items with ads interspersed
+  const feedItems = (() => {
+    const items = []
+    let adCounter = 0
+
+    feedActivities.forEach((activity, index) => {
+      // Add ad every ADS_INTERVAL activities (but not before the first activity)
+      if (index > 0 && index % ADS_INTERVAL === 0) {
+        items.push({ type: 'ad', adIndex: adCounter, id: `ad-${adCounter}` })
+        adCounter++
+      }
+      items.push({ type: 'activity', activity, id: `activity-${activity.id}` })
+    })
+
+    return items
+  })()
 
   const handleFriendClick = (friendId) => {
     window.history.pushState({}, '', `/profile/${friendId}`)
@@ -238,6 +280,45 @@ function Social() {
       fetchFollowedArtists()
     }
   }, [activeTab, user])
+
+  // Fetch displayed rewards for friends and feed users
+  useEffect(() => {
+    const fetchDisplayedRewards = async () => {
+      const userIds = new Set()
+
+      // Collect all unique user IDs from friends
+      if (activeTab === 'friends') {
+        friends.forEach(friend => userIds.add(friend.id))
+      }
+
+      // Collect all unique user IDs from feed activities
+      if (activeTab === 'feed') {
+        feedActivities.forEach(activity => {
+          if (activity.userId) userIds.add(activity.userId)
+        })
+      }
+
+      // Fetch displayed rewards for each user
+      const rewards = {}
+      for (const userId of userIds) {
+        try {
+          const response = await fetch(`${API_URL}/api/displayed-rewards/${userId}`)
+          if (response.ok) {
+            const data = await response.json()
+            rewards[userId] = data
+          }
+        } catch (error) {
+          console.error(`Error fetching displayed rewards for user ${userId}:`, error)
+        }
+      }
+
+      setDisplayedRewards(rewards)
+    }
+
+    if (activeTab === 'friends' || activeTab === 'feed') {
+      fetchDisplayedRewards()
+    }
+  }, [activeTab, feedActivities])
 
   // Handle follow/unfollow artist
   const handleFollowToggle = async (artistId, isCurrentlyFollowing) => {
@@ -354,22 +435,48 @@ function Social() {
       {/* Feed Tab */}
       {activeTab === 'feed' && (
         <div className="feed-section">
-          {feedActivities.map(activity => (
-            <div key={activity.id} className="activity-card">
-              {/* Activity Header */}
-              <div className="activity-header">
-                <div className="activity-user" onClick={() => handleFriendClick(activity.userId || activity.artistId)}>
-                  <span className="activity-avatar">{activity.avatar}</span>
-                  <div className="activity-user-info">
-                    <div className="activity-username-container">
-                      <span className="activity-username">{activity.username || activity.artistName}</span>
-                      {activity.verified && <span className="verified-badge">✓</span>}
-                    </div>
-                    <span className="activity-timestamp">{formatTimestamp(activity.timestamp)}</span>
-                  </div>
+          {feedItems.map(item => {
+            // Handle ad items
+            if (item.type === 'ad') {
+              return (
+                <div key={item.id} className="feed-ad-wrapper">
+                  <AdCard adIndex={item.adIndex} />
                 </div>
-                <span className="activity-type-icon">{getActivityIcon(activity.type)}</span>
-              </div>
+              )
+            }
+
+            // Handle activity items
+            const activity = item.activity
+            const userRewards = activity.userId ? displayedRewards[activity.userId] : null
+            const displayedBadge = userRewards?.displayedBadge ? BADGES[userRewards.displayedBadge] : null
+            const displayedTitle = userRewards?.displayedTitle ? TITLES[userRewards.displayedTitle] : null
+
+            return (
+              <div key={item.id} className="activity-card">
+                {/* Activity Header */}
+                <div className="activity-header">
+                  <div className="activity-user" onClick={() => handleFriendClick(activity.userId || activity.artistId)}>
+                    <span className="activity-avatar">{activity.avatar}</span>
+                    <div className="activity-user-info">
+                      <div className="activity-username-container">
+                        <div className="activity-name-row">
+                          <span className="activity-username">{activity.username || activity.artistName}</span>
+                          {activity.verified && <span className="verified-badge">✓</span>}
+                          {displayedBadge && (
+                            <span className="displayed-badge" title={displayedBadge.name}>
+                              {displayedBadge.icon}
+                            </span>
+                          )}
+                        </div>
+                        {displayedTitle && (
+                          <span className="displayed-title">{displayedTitle.name}</span>
+                        )}
+                      </div>
+                      <span className="activity-timestamp">{formatTimestamp(activity.timestamp)}</span>
+                    </div>
+                  </div>
+                  <span className="activity-type-icon">{getActivityIcon(activity.type)}</span>
+                </div>
 
               {/* Activity Content */}
               <div className="activity-content">
@@ -488,29 +595,46 @@ function Social() {
                 </div>
               </div>
             </div>
-          ))}
+          )
+        })}
         </div>
       )}
 
       {/* Friends Grid Tab */}
       {activeTab === 'friends' && (
         <div className="friends-grid">
-          {friends.map(friend => (
-            <div
-              key={friend.id}
-              className="friend-thumbnail"
-              onClick={() => handleFriendClick(friend.id)}
-            >
-              <div className="friend-avatar-container">
-                <span className="friend-avatar-large">{friend.avatar}</span>
-                {friend.isOnline && <span className="online-indicator"></span>}
+          {friends.map(friend => {
+            const friendRewards = displayedRewards[friend.id]
+            const displayedBadge = friendRewards?.displayedBadge ? BADGES[friendRewards.displayedBadge] : null
+            const displayedTitle = friendRewards?.displayedTitle ? TITLES[friendRewards.displayedTitle] : null
+
+            return (
+              <div
+                key={friend.id}
+                className="friend-thumbnail"
+                onClick={() => handleFriendClick(friend.id)}
+              >
+                <div className="friend-avatar-container">
+                  <span className="friend-avatar-large">{friend.avatar}</span>
+                  {friend.isOnline && <span className="online-indicator"></span>}
+                </div>
+                <div className="friend-info">
+                  <div className="friend-name-row">
+                    <span className="friend-username">{friend.username}</span>
+                    {displayedBadge && (
+                      <span className="displayed-badge" title={displayedBadge.name}>
+                        {displayedBadge.icon}
+                      </span>
+                    )}
+                  </div>
+                  {displayedTitle && (
+                    <span className="displayed-title">{displayedTitle.name}</span>
+                  )}
+                  <span className="friend-level">Level {friend.level}</span>
+                </div>
               </div>
-              <div className="friend-info">
-                <span className="friend-username">{friend.username}</span>
-                <span className="friend-level">Level {friend.level}</span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 

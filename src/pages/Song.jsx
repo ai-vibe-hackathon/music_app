@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import { useFavorites } from '../contexts/FavoritesContext'
+import AdCard from '../components/AdCard'
 import './Song.scss'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
 
 function Song({ songId }) {
   const [songs, setSongs] = useState([])
+  const [feedItems, setFeedItems] = useState([]) // Mixed feed of songs and ads
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -20,6 +22,8 @@ function Song({ songId }) {
   const animationRefs = useRef({})
 
   const { toggleFavorite, isFavorite } = useFavorites()
+
+  const ADS_INTERVAL = 3 // Show ad every 3 songs
 
   // Fetch all songs for the feed
   useEffect(() => {
@@ -41,10 +45,26 @@ function Song({ songId }) {
           }))
           setSongs(transformedSongs)
 
-          // Find initial song index
-          const initialIndex = transformedSongs.findIndex(s => s.id === parseInt(songId))
-          if (initialIndex !== -1) {
-            setCurrentIndex(initialIndex)
+          // Create feed with ads interspersed
+          const feed = []
+          let adCounter = 0
+          transformedSongs.forEach((song, index) => {
+            // Add ad every ADS_INTERVAL songs (but not before first song)
+            if (index > 0 && index % ADS_INTERVAL === 0) {
+              feed.push({ type: 'ad', adIndex: adCounter })
+              adCounter++
+            }
+            feed.push({ type: 'song', song, originalIndex: index })
+          })
+          setFeedItems(feed)
+
+          // Find initial item index in the feed (accounting for ads)
+          const songIndex = transformedSongs.findIndex(s => s.id === parseInt(songId))
+          if (songIndex !== -1) {
+            // Calculate feed index (includes ads before this song)
+            const adsBeforeSong = Math.floor(songIndex / ADS_INTERVAL)
+            const feedIndex = songIndex + adsBeforeSong
+            setCurrentIndex(feedIndex)
           }
         } else {
           setError('Failed to load songs')
@@ -60,12 +80,15 @@ function Song({ songId }) {
     fetchSongs()
   }, [songId])
 
-  // Update URL when current index changes
+  // Update URL when current index changes (only for songs, not ads)
   useEffect(() => {
-    if (songs.length > 0 && songs[currentIndex]) {
-      window.history.replaceState({}, '', `/song/${songs[currentIndex].id}`)
+    if (feedItems.length > 0 && feedItems[currentIndex]) {
+      const currentItem = feedItems[currentIndex]
+      if (currentItem.type === 'song') {
+        window.history.replaceState({}, '', `/song/${currentItem.song.id}`)
+      }
     }
-  }, [currentIndex, songs])
+  }, [currentIndex, feedItems])
 
   // Keyboard navigation
   useEffect(() => {
@@ -74,14 +97,14 @@ function Song({ songId }) {
 
       if (e.key === 'ArrowLeft' && currentIndex > 0) {
         navigateToSong(currentIndex - 1)
-      } else if (e.key === 'ArrowRight' && currentIndex < songs.length - 1) {
+      } else if (e.key === 'ArrowRight' && currentIndex < feedItems.length - 1) {
         navigateToSong(currentIndex + 1)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [currentIndex, songs.length, isTransitioning])
+  }, [currentIndex, feedItems.length, isTransitioning])
 
   // Setup audio visualizer for a song
   const setupVisualizer = (songId) => {
@@ -166,7 +189,7 @@ function Song({ songId }) {
   }
 
   const navigateToSong = (index) => {
-    if (index < 0 || index >= songs.length || isTransitioning) return
+    if (index < 0 || index >= feedItems.length || isTransitioning) return
 
     // Determine direction for animation
     const direction = index > currentIndex ? 'next' : 'prev'
@@ -228,9 +251,15 @@ function Song({ songId }) {
     )
   }
 
-  const currentSong = songs[currentIndex]
-  const prevSong = currentIndex > 0 ? songs[currentIndex - 1] : null
-  const nextSong = currentIndex < songs.length - 1 ? songs[currentIndex + 1] : null
+  const currentItem = feedItems[currentIndex]
+  const prevItem = currentIndex > 0 ? feedItems[currentIndex - 1] : null
+  const nextItem = currentIndex < feedItems.length - 1 ? feedItems[currentIndex + 1] : null
+
+  // Count songs only for display
+  const totalSongs = songs.length
+  const currentSongIndex = currentItem?.type === 'song'
+    ? songs.findIndex(s => s.id === currentItem.song.id) + 1
+    : null
 
   return (
     <div className={`song-feed-container ${isTransitioning ? `transitioning-${transitionDirection}` : ''}`}>
@@ -239,70 +268,100 @@ function Song({ songId }) {
           ← Back
         </button>
         <div className="song-counter">
-          {currentIndex + 1} / {songs.length}
+          {currentSongIndex !== null ? `${currentSongIndex} / ${totalSongs}` : 'Ad'}
         </div>
       </div>
 
       <div className={`cards-viewport ${isTransitioning ? 'transitioning' : ''} ${transitionDirection ? `transition-${transitionDirection}` : ''}`}>
         {/* Previous Card Preview */}
-        {prevSong && (
+        {prevItem && (
           <div
             className={`card-preview card-preview-left ${isTransitioning && transitionDirection === 'prev' ? 'becoming-active' : ''}`}
             onClick={() => navigateToSong(currentIndex - 1)}
           >
             <div className="preview-content">
-              {prevSong.image ? (
-                <img src={prevSong.image} alt={prevSong.title} className="preview-cover" />
+              {prevItem.type === 'ad' ? (
+                <>
+                  <div className="preview-cover-emoji">📢</div>
+                  <div className="preview-info">
+                    <h3>Sponsored</h3>
+                    <p>Advertisement</p>
+                  </div>
+                </>
               ) : (
-                <div className="preview-cover-emoji">{prevSong.cover}</div>
+                <>
+                  {prevItem.song.image ? (
+                    <img src={prevItem.song.image} alt={prevItem.song.title} className="preview-cover" />
+                  ) : (
+                    <div className="preview-cover-emoji">{prevItem.song.cover}</div>
+                  )}
+                  <div className="preview-info">
+                    <h3>{prevItem.song.title}</h3>
+                    <p>{prevItem.song.artist}</p>
+                  </div>
+                </>
               )}
-              <div className="preview-info">
-                <h3>{prevSong.title}</h3>
-                <p>{prevSong.artist}</p>
-              </div>
             </div>
           </div>
         )}
 
         {/* Current Card - Full Page */}
-        {currentSong && (
+        {currentItem && (
           <div className={`song-card-fullpage ${isTransitioning ? 'transitioning' : ''}`}>
-            <SongCard
-              song={currentSong}
-              isPlaying={playingAudioId === currentSong.id}
-              onPlayPause={() => handlePlayPause(currentSong.id)}
-              audioRef={(el) => (audioRefs.current[currentSong.id] = el)}
-              canvasRef={(el) => (canvasRefs.current[currentSong.id] = el)}
-              isFavorite={isFavorite(currentSong.id)}
-              onToggleFavorite={() => toggleFavorite(currentSong.id)}
-              formatTime={formatTime}
-              isNewlyActive={isTransitioning && transitionDirection}
-            />
+            {currentItem.type === 'ad' ? (
+              <div className="ad-card-fullpage">
+                <AdCard adIndex={currentItem.adIndex} />
+              </div>
+            ) : (
+              <SongCard
+                song={currentItem.song}
+                isPlaying={playingAudioId === currentItem.song.id}
+                onPlayPause={() => handlePlayPause(currentItem.song.id)}
+                audioRef={(el) => (audioRefs.current[currentItem.song.id] = el)}
+                canvasRef={(el) => (canvasRefs.current[currentItem.song.id] = el)}
+                isFavorite={isFavorite(currentItem.song.id)}
+                onToggleFavorite={() => toggleFavorite(currentItem.song.id)}
+                formatTime={formatTime}
+                isNewlyActive={isTransitioning && transitionDirection}
+              />
+            )}
           </div>
         )}
 
         {/* Next Card Preview */}
-        {nextSong && (
+        {nextItem && (
           <div
             className={`card-preview card-preview-right ${isTransitioning && transitionDirection === 'next' ? 'becoming-active' : ''}`}
             onClick={() => navigateToSong(currentIndex + 1)}
           >
             <div className="preview-content">
-              {nextSong.image ? (
-                <img src={nextSong.image} alt={nextSong.title} className="preview-cover" />
+              {nextItem.type === 'ad' ? (
+                <>
+                  <div className="preview-cover-emoji">📢</div>
+                  <div className="preview-info">
+                    <h3>Sponsored</h3>
+                    <p>Advertisement</p>
+                  </div>
+                </>
               ) : (
-                <div className="preview-cover-emoji">{nextSong.cover}</div>
+                <>
+                  {nextItem.song.image ? (
+                    <img src={nextItem.song.image} alt={nextItem.song.title} className="preview-cover" />
+                  ) : (
+                    <div className="preview-cover-emoji">{nextItem.song.cover}</div>
+                  )}
+                  <div className="preview-info">
+                    <h3>{nextItem.song.title}</h3>
+                    <p>{nextItem.song.artist}</p>
+                  </div>
+                </>
               )}
-              <div className="preview-info">
-                <h3>{nextSong.title}</h3>
-                <p>{nextSong.artist}</p>
-              </div>
             </div>
           </div>
         )}
 
         {/* Navigation Arrows */}
-        {prevSong && (
+        {prevItem && (
           <button
             className="nav-arrow nav-arrow-left"
             onClick={() => navigateToSong(currentIndex - 1)}
@@ -312,7 +371,7 @@ function Song({ songId }) {
             ‹
           </button>
         )}
-        {nextSong && (
+        {nextItem && (
           <button
             className="nav-arrow nav-arrow-right"
             onClick={() => navigateToSong(currentIndex + 1)}

@@ -15,7 +15,7 @@ function Subscription() {
       features: [
         'Access to basic playlists',
         'Play rhythm game with ads',
-        'Play dino game with ads',
+        'Play georunner game with ads',
         'Play jump game with ads',
         'Standard audio quality',
         'Community playlists access'

@@ -2,7 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict M215NXUhjfRylBLxUokUhu9kxvfmK78fbZNqsx07lYbMK3wOS8eztZDeiBpgvXc
 
 -- Dumped from database version 15.15 (Homebrew)
 -- Dumped by pg_dump version 15.15 (Homebrew)
@@ -627,5 +626,4 @@ ALTER TABLE ONLY public.user_stats
 -- PostgreSQL database dump complete
 --
 
-\unrestrict M215NXUhjfRylBLxUokUhu9kxvfmK78fbZNqsx07lYbMK3wOS8eztZDeiBpgvXc
 

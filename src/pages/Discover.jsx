@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useFavorites } from '../contexts/FavoritesContext'
 import CreatePlaylistModal from '../components/CreatePlaylistModal'
 import CreateSongModal from '../components/CreateSongModal'
+import { getYouTubeThumbnail } from '../utils/youtube'
 import './Discover.scss'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
@@ -137,22 +138,29 @@ function Discover() {
                 onClick={() => handleSongClick(song)}
               >
                 <div className="discover-song-cover">
-                  {song.cover_image_url ? (
-                    <img src={song.cover_image_url} alt={song.name} />
-                  ) : (
-                    <div className="discover-song-cover-placeholder">
-                      <span className="discover-song-icon">🎵</span>
-                    </div>
-                  )}
+                  {getYouTubeThumbnail(song.youtube_url) || song.cover_image_url ? (
+                    <img
+                      src={getYouTubeThumbnail(song.youtube_url) || song.cover_image_url}
+                      alt={song.name}
+                      onError={(e) => {
+                        e.target.style.display = 'none'
+                        const placeholder = e.target.nextElementSibling
+                        if (placeholder) {
+                          placeholder.style.display = 'flex'
+                        }
+                      }}
+                    />
+                  ) : null}
+                  <div
+                    className="discover-song-cover-placeholder"
+                    style={{ display: getYouTubeThumbnail(song.youtube_url) || song.cover_image_url ? 'none' : 'flex' }}
+                  >
+                    <span className="discover-song-icon">🎵</span>
+                  </div>
                 </div>
                 <div className="discover-song-info">
                   <h3 className="discover-song-title">{song.name}</h3>
                   <p className="discover-song-artist">{song.artist_name || 'Unknown Artist'}</p>
-                  {song.difficulty && (
-                    <span className={`discover-song-difficulty difficulty-${song.difficulty}`}>
-                      {song.difficulty}
-                    </span>
-                  )}
                 </div>
               </div>
             ))

@@ -2,7 +2,7 @@
 
 .social-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  background: transparent;
   padding: 2rem;
   color: #fff;
 }
@@ -67,6 +67,11 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
+}
+
+// Feed Ad Wrapper
+.feed-ad-wrapper {
+  margin: 0.5rem 0;
 }
 
 .activity-card {
@@ -536,6 +541,55 @@
   color: #888;
   font-weight: 600;
 }
+
+// Friend name row with badge
+.friend-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+// Displayed badge and title styles
+.displayed-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 0.9rem;
+  background: linear-gradient(135deg,
+    rgba(168, 218, 220, 0.2) 0%,
+    rgba(179, 156, 208, 0.2) 100%
+  );
+  border: 2px solid rgba(168, 218, 220, 0.3);
+  border-radius: 8px;
+  cursor: help;
+  flex-shrink: 0;
+}
+
+.displayed-title {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(168, 218, 220, 0.9);
+  background: linear-gradient(135deg,
+    rgba(168, 218, 220, 0.15) 0%,
+    rgba(179, 156, 208, 0.15) 100%
+  );
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(168, 218, 220, 0.25);
+  margin-top: 4px;
+}
+
+// Activity name row with badge
+.activity-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 
 // Verified Badge
 .activity-username-container {

@@ -10,12 +10,16 @@ import Social from './pages/Social'
 import Login from './pages/Login'
 import Song from './pages/Song'
 import Mashup from './pages/Mashup'
+import EventDetail from './pages/EventDetail'
 import RhythmGame from './components/RhythmGame'
-import DinoGame from './components/DinoGame'
+import GeoRunner from './components/GeoRunner'
 import JumpGame from './components/JumpGame'
+import EventsNotificationBanner from './components/EventsNotificationBanner'
 import { CoinsProvider, useCoins } from './contexts/CoinsContext'
 import { FavoritesProvider } from './contexts/FavoritesContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
+
+const API_URL = 'http://localhost:3002'
 
 function AppContent() {
   const { isAuthenticated, isLoading, logout, user } = useAuth()
@@ -111,8 +115,8 @@ function AppContent() {
       return <RhythmGame />
     }
 
-    if (currentPath.startsWith('/game/dino-game') || currentGame === 'dino-game') {
-      return <DinoGame />
+    if (currentPath.startsWith('/game/geo-runner') || currentGame === 'geo-runner') {
+      return <GeoRunner />
     }
 
     if (currentPath.startsWith('/game/jump-game') || currentGame === 'jump-game') {
@@ -122,6 +126,11 @@ function AppContent() {
     if (currentPath.startsWith('/playlist/')) {
       const playlistId = currentPath.split('/playlist/')[1]
       return <Playlist playlistId={playlistId} />
+    }
+
+    if (currentPath.startsWith('/event/')) {
+      const eventId = currentPath.split('/event/')[1].split('/')[0]
+      return <EventDetail eventId={eventId} />
     }
 
     if (currentPath.startsWith('/song/')) {
@@ -168,9 +177,13 @@ function AppContent() {
   const isDiscoverPage = currentPath === '/discover'
   const isPlaylistsPage = currentPath === '/playlists'
   const isPlaylistPage = currentPath.startsWith('/playlist/')
+  const isEventPage = currentPath.startsWith('/event/')
   const isProfilePage = currentPath === '/profile'
   const isMashupPage = currentPath === '/mashup'
   const isSocialPage = currentPath === '/social'
+
+  // Determine if we should show the events banner (exclude game pages, games page, and event detail pages)
+  const shouldShowEventsBanner = !isGamePage && !isGamesPage && !isEventPage
 
   // Don't show navbar on login page
   if (!isAuthenticated) {
@@ -201,7 +214,12 @@ function AppContent() {
                 ← Back to Discover
               </button>
             )}
-            {!isGamePage && !isPlaylistPage && (
+            {isEventPage && (
+              <button onClick={handleHomeClick} className="nav-link">
+                ← Back to Home
+              </button>
+            )}
+            {!isGamePage && !isPlaylistPage && !isEventPage && (
               <>
                 <button
                   onClick={handleHomeClick}
@@ -253,6 +271,9 @@ function AppContent() {
       </nav>
 
       <main className="main-content">
+        {shouldShowEventsBanner && (
+          <EventsNotificationBanner onBannerClick={handleGamesClick} />
+        )}
         {renderContent()}
       </main>
     </div>

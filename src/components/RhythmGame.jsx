@@ -12,7 +12,7 @@ function RhythmGame() {
   const [fileName, setFileName] = useState('')
   const [score, setScore] = useState(0)
   const [notes, setNotes] = useState([])
-  const [pressedKeys, setPressedKeys] = useState({ q: false, w: false, e: false })
+  const [pressedKeys, setPressedKeys] = useState({ d: false, f: false, j: false, k: false })
   const [isPlaying, setIsPlaying] = useState(false)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [isLoadingYoutube, setIsLoadingYoutube] = useState(false)
@@ -21,12 +21,13 @@ function RhythmGame() {
   const [combo, setCombo] = useState(0)
   const [multiplier, setMultiplier] = useState(1)
   const [hitEffects, setHitEffects] = useState([])
-  const [hitText, setHitText] = useState(null)
+  const [hitTexts, setHitTexts] = useState([])
   const [countdown, setCountdown] = useState(null)
   const [health, setHealth] = useState(100)
   const [gameOver, setGameOver] = useState(false)
   const [consecutiveHits, setConsecutiveHits] = useState(0)
-  const [leaderboard, setLeaderboard] = useState([])
+  const [useStoredNotes, setUseStoredNotes] = useState(false)
+  const [generatedNotes, setGeneratedNotes] = useState([])
 
   const audioRef = useRef(null)
   const canvasRef = useRef(null)
@@ -123,55 +124,14 @@ function RhythmGame() {
     }
   }
 
-  // Generate simulated leaderboard
-  const generateLeaderboard = (currentScore) => {
-    const names = [
-      'RhythmMaster', 'BeatKing', 'MelodyQueen', 'NoteNinja', 'ComboChamp',
-      'ScoreHero', 'MusicPro', 'GrooveGod', 'SoundSage', 'TempoTitan'
-    ]
-
-    // Generate 5 random scores around the player's score
-    const baseScores = [
-      Math.floor(currentScore * 1.3 + Math.random() * 5000),
-      Math.floor(currentScore * 1.15 + Math.random() * 3000),
-      Math.floor(currentScore * 0.95 + Math.random() * 2000),
-      Math.floor(currentScore * 0.8 + Math.random() * 1000),
-      Math.floor(currentScore * 0.6 + Math.random() * 500)
-    ]
-
-    const leaderboardData = baseScores.map((score, index) => ({
-      rank: index + 1,
-      name: names[Math.floor(Math.random() * names.length)],
-      score: score,
-      isPlayer: false
-    }))
-
-    // Add player to leaderboard
-    leaderboardData.push({
-      rank: 0,
-      name: 'You',
-      score: currentScore,
-      isPlayer: true
-    })
-
-    // Sort by score and assign ranks
-    leaderboardData.sort((a, b) => b.score - a.score)
-    leaderboardData.forEach((entry, index) => {
-      entry.rank = index + 1
-    })
-
-    // Return top 5
-    return leaderboardData.slice(0, 5)
-  }
-
   const GAME_HEIGHT = 700
-  const GAME_WIDTH = 393.75  // 700 * 9/16 for 9:16 aspect ratio
-  const LANE_WIDTH = GAME_WIDTH / 3
-  const HIT_LINE_Y = GAME_HEIGHT - 60
-  const NOTE_HEIGHT = 15
-  const FALL_TIME = 3 // seconds it takes for note to fall from top to hit line
-  const NOTE_SPEED = HIT_LINE_Y / FALL_TIME // pixels per second (not per frame)
-  const HIT_THRESHOLD = 25
+  const GAME_WIDTH = 500  // Wider for 4 lanes
+  const LANE_WIDTH = GAME_WIDTH / 4  // 4 lanes for D, F, J, K
+  const HIT_LINE_Y = GAME_HEIGHT - 100  // Fretboard position
+  const NOTE_HEIGHT = 20
+  const FALL_TIME = 2.5 // seconds it takes for note to fall from top to hit line
+  const NOTE_SPEED = HIT_LINE_Y / FALL_TIME // pixels per second
+  const HIT_THRESHOLD = 30
 
   // Create hit effect particles
   const createHitEffect = (lane) => {
@@ -196,9 +156,20 @@ function RhythmGame() {
     hitEffectsRef.current = [...hitEffectsRef.current, ...particles]
     setHitEffects([...hitEffectsRef.current])
 
-    // Show hit text
-    setHitText({ lane, opacity: 1 })
-    setTimeout(() => setHitText(null), 300)
+    // Show hit text for this lane
+    const hitTextId = nextEffectIdRef.current++
+    const newHitText = {
+      id: hitTextId,
+      lane,
+      opacity: 1,
+      createdAt: Date.now()
+    }
+    setHitTexts(prev => [...prev, newHitText])
+
+    // Remove this hit text after 300ms
+    setTimeout(() => {
+      setHitTexts(prev => prev.filter(text => text.id !== hitTextId))
+    }, 300)
   }
 
   const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
@@ -430,96 +401,111 @@ function RhythmGame() {
 
     const draw = () => {
       animationRef.current = requestAnimationFrame(draw)
-      animationTime += 0.02
+      animationTime += 0.015
 
       analyser.getByteFrequencyData(dataArray)
 
       ctx.fillStyle = 'rgb(10, 10, 15)'
       ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-      const barCount = 120 // Increased number of bars for better coverage
-      const step = Math.floor(bufferLength / barCount)
-
       // Get current combo colors
       const colors = getComboColors(comboRef.current)
 
-      // Calculate average intensity for bass and overall energy
-      const bassRange = Math.floor(bufferLength * 0.1)
+      // Calculate different frequency ranges
+      const bassRange = Math.floor(bufferLength * 0.15)
+      const midRange = Math.floor(bufferLength * 0.4)
+      const highRange = Math.floor(bufferLength * 0.7)
+
       const bassAvg = dataArray.slice(0, bassRange).reduce((a, b) => a + b, 0) / bassRange / 255
+      const midAvg = dataArray.slice(bassRange, midRange).reduce((a, b) => a + b, 0) / (midRange - bassRange) / 255
+      const highAvg = dataArray.slice(midRange, highRange).reduce((a, b) => a + b, 0) / (highRange - midRange) / 255
 
-      // Draw circular bar equalizer around the circumference
-      const baseRadius = radius * 0.65 // Inner circle radius
-      const maxBarHeight = radius * 0.35 // Maximum bar length
+      // Base parameters
+      const baseRadius = radius * 0.60
+      const maxWaveHeight = radius * 0.40
 
-      // Draw each bar - use <= to include the final bar for full 360 coverage
-      for (let i = 0; i <= barCount; i++) {
-        const dataIndex = (i * step) % bufferLength
-        const value = dataArray[dataIndex] || 0
+      // Number of points for the wave (much fewer than bars)
+      const wavePoints = 60
 
-        // Calculate bar height based on audio data
-        const normalizedValue = value / 255
-        const barHeight = normalizedValue * maxBarHeight
+      // Helper function to draw a smooth wave ring
+      const drawWaveRing = (layer, frequencyStart, frequencyEnd, radiusMultiplier, waveMultiplier, rotationSpeed, strokeWidth, colorKey) => {
+        ctx.save()
+        ctx.translate(centerX, centerY)
+        ctx.rotate(animationTime * rotationSpeed)
+        ctx.translate(-centerX, -centerY)
 
-        // Calculate angle for this bar - start from 12 o'clock position and distribute evenly around full circle
-        const angle = (i / barCount) * Math.PI * 2 * radius
-
-        // Calculate bar width to fill the circumference with larger gaps
-        const barWidth = (Math.PI * 2 * baseRadius) / barCount
-        const innerX = centerX + Math.cos(angle) * baseRadius
-        const innerY = centerY + Math.sin(angle) * baseRadius
-        const outerX = centerX + Math.cos(angle) * (baseRadius + barHeight)
-        const outerY = centerY + Math.sin(angle) * (baseRadius + barHeight)
-
-        // Draw bar as a line with rounded caps
         ctx.beginPath()
-        ctx.moveTo(innerX, innerY)
-        ctx.lineTo(outerX, outerY)
 
-        // Color gradient based on intensity
-        const barAlpha = 0.6 + normalizedValue * 0.4
-        ctx.strokeStyle = `${colors.color2}${barAlpha})`
-        ctx.lineWidth = barWidth
-        ctx.lineCap = 'round'
-        ctx.stroke()
+        for (let i = 0; i <= wavePoints; i++) {
+          const angle = (i / wavePoints) * Math.PI * 2
+          const freqIndex = frequencyStart + Math.floor((i / wavePoints) * (frequencyEnd - frequencyStart))
+          const value = dataArray[freqIndex] || 0
+          const normalizedValue = value / 255
 
-        // Add glow effect for high values
-        if (normalizedValue > 0.5) {
-          ctx.shadowBlur = 10
-          ctx.shadowColor = colors.glow
-          ctx.stroke()
-          ctx.shadowBlur = 0
+          // Smooth wave motion
+          const waveOffset = Math.sin(i * 0.3 + animationTime * (2 + layer)) * 0.1
+          const waveHeight = (normalizedValue + waveOffset) * maxWaveHeight * waveMultiplier
+
+          const r = baseRadius * radiusMultiplier + Math.max(0, waveHeight)
+          const x = centerX + Math.cos(angle) * r
+          const y = centerY + Math.sin(angle) * r
+
+          if (i === 0) {
+            ctx.moveTo(x, y)
+          } else {
+            ctx.lineTo(x, y)
+          }
         }
+
+        ctx.closePath()
+
+        // Create gradient stroke
+        const avgValue = dataArray.slice(frequencyStart, frequencyEnd).reduce((a, b) => a + b, 0) / (frequencyEnd - frequencyStart) / 255
+        const alpha = 0.4 + avgValue * 0.6
+        ctx.strokeStyle = `${colors[colorKey]}${alpha})`
+        ctx.lineWidth = strokeWidth
+        ctx.lineJoin = 'round'
+        ctx.lineCap = 'round'
+
+        // Add glow for high values
+        if (avgValue > 0.5) {
+          ctx.shadowBlur = 15 + avgValue * 20
+          ctx.shadowColor = colors.glow
+        }
+
+        ctx.stroke()
+        ctx.shadowBlur = 0
+
+        ctx.restore()
       }
 
-      // Draw base circle outline
-      ctx.beginPath()
-      ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2)
-      ctx.strokeStyle = `${colors.color3}0.3)`
-      ctx.lineWidth = 2
-      ctx.stroke()
+      // Draw three wave layers
+      drawWaveRing(1, 0, bassRange, 0.85, 0.6, 0.1, 4, 'color1')  // Bass - inner
+      drawWaveRing(2, bassRange, midRange, 1.0, 0.8, -0.15, 5, 'color2')  // Mid - middle
+      drawWaveRing(3, midRange, highRange, 1.15, 1.0, 0.2, 3, 'color3')  // High - outer
 
       // Draw inner filled circle for contrast
       ctx.beginPath()
-      ctx.arc(centerX, centerY, baseRadius * 0.7, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(10, 10, 15, 0.9)'
+      ctx.arc(centerX, centerY, baseRadius * 0.75, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(10, 10, 15, 0.85)'
       ctx.fill()
 
-      // Draw animated center circle with rhythm-reactive pulsing effect
-      const avgValue = dataArray.reduce((a, b) => a + b, 0) / bufferLength
-      const pulseEffect = (avgValue / 255) * 0.3 + (bassAvg * 0.2) + 1
-      const innerRadius = radius * 0.2 * pulseEffect
+      // Draw animated center circle with multi-frequency reactive pulsing
+      const pulseEffect = 1 + (bassAvg * 0.25) + (midAvg * 0.15) + (highAvg * 0.1)
+      const innerRadius = radius * 0.18 * pulseEffect
 
       ctx.beginPath()
       ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2)
       const centerGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, innerRadius)
       centerGradient.addColorStop(0, `${colors.color3}1)`)
-      centerGradient.addColorStop(0.6, `${colors.color1}0.8)`)
-      centerGradient.addColorStop(1, `${colors.color1}0.3)`)
+      centerGradient.addColorStop(0.5, `${colors.color2}0.9)`)
+      centerGradient.addColorStop(0.8, `${colors.color1}0.6)`)
+      centerGradient.addColorStop(1, `${colors.color1}0.2)`)
       ctx.fillStyle = centerGradient
       ctx.fill()
 
-      // Add rhythm-reactive glow effect to center
-      ctx.shadowBlur = 20 + avgValue / 255 * 30 + bassAvg * 20
+      // Add frequency-reactive glow effect to center
+      ctx.shadowBlur = 25 + (bassAvg * 40) + (midAvg * 20) + (highAvg * 15)
       ctx.shadowColor = colors.glow
       ctx.fill()
       ctx.shadowBlur = 0
@@ -788,18 +774,81 @@ function RhythmGame() {
         ctx.shadowBlur = 0
       }
 
-      // Draw lanes
-      for (let i = 0; i < 3; i++) {
-        ctx.strokeStyle = 'rgba(167, 139, 250, 0.25)'
-        ctx.lineWidth = 1
-        ctx.strokeRect(i * LANE_WIDTH, 0, LANE_WIDTH, GAME_HEIGHT)
+      // Draw lanes with perspective highway effect
+      ctx.save()
+
+      // Draw lane separators with gradient for 3D highway effect
+      for (let i = 0; i <= 4; i++) {
+        const x = i * LANE_WIDTH
+        const gradient = ctx.createLinearGradient(x, 0, x, GAME_HEIGHT)
+        gradient.addColorStop(0, 'rgba(168, 218, 220, 0.1)')
+        gradient.addColorStop(0.5, 'rgba(168, 218, 220, 0.3)')
+        gradient.addColorStop(1, 'rgba(168, 218, 220, 0.5)')
+        ctx.strokeStyle = gradient
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, GAME_HEIGHT)
+        ctx.stroke()
       }
 
-      // Draw hit line with health-based color
-      ctx.strokeStyle = healthState.state === 'critical' ? healthState.color : '#A8DADC'
-      ctx.lineWidth = 3
-      ctx.shadowBlur = 10
-      ctx.shadowColor = healthState.state === 'critical' ? healthState.borderColor : 'rgba(168, 218, 220, 0.6)'
+      // Draw horizontal fret markers
+      for (let i = 0; i < 10; i++) {
+        const y = (i * GAME_HEIGHT) / 10
+        ctx.strokeStyle = `rgba(168, 218, 220, ${0.05 + (y / GAME_HEIGHT) * 0.15})`
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.moveTo(0, y)
+        ctx.lineTo(GAME_WIDTH, y)
+        ctx.stroke()
+      }
+
+      ctx.restore()
+
+      // Draw fretboard/hit zone at the bottom
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'
+      ctx.fillRect(0, HIT_LINE_Y - 50, GAME_WIDTH, 100)
+
+      // Draw fret buttons (colored circles for each lane)
+      const fretColors = [
+        { normal: '#22C55E', glow: 'rgba(34, 197, 94, 0.8)' },  // Green
+        { normal: '#EF4444', glow: 'rgba(239, 68, 68, 0.8)' },  // Red
+        { normal: '#F59E0B', glow: 'rgba(245, 158, 11, 0.8)' }, // Yellow
+        { normal: '#3B82F6', glow: 'rgba(59, 130, 246, 0.8)' }  // Blue
+      ]
+
+      for (let i = 0; i < 4; i++) {
+        const x = i * LANE_WIDTH + LANE_WIDTH / 2
+        const color = fretColors[i]
+
+        // Outer ring
+        ctx.strokeStyle = color.normal
+        ctx.lineWidth = 4
+        ctx.shadowBlur = 15
+        ctx.shadowColor = color.glow
+        ctx.beginPath()
+        ctx.arc(x, HIT_LINE_Y, 35, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.shadowBlur = 0
+
+        // Inner fill when pressed
+        const keys = ['d', 'f', 'j', 'k']
+        if (pressedKeys[keys[i]]) {
+          ctx.fillStyle = color.normal
+          ctx.shadowBlur = 20
+          ctx.shadowColor = color.glow
+          ctx.beginPath()
+          ctx.arc(x, HIT_LINE_Y, 30, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.shadowBlur = 0
+        }
+      }
+
+      // Draw hit line glow
+      ctx.strokeStyle = healthState.state === 'critical' ? healthState.color : 'rgba(168, 218, 220, 0.8)'
+      ctx.lineWidth = 2
+      ctx.shadowBlur = 15
+      ctx.shadowColor = healthState.state === 'critical' ? healthState.borderColor : 'rgba(168, 218, 220, 0.9)'
       ctx.beginPath()
       ctx.moveTo(0, HIT_LINE_Y)
       ctx.lineTo(GAME_WIDTH, HIT_LINE_Y)
@@ -807,20 +856,17 @@ function RhythmGame() {
       ctx.shadowBlur = 0
 
       // Draw lane labels
-      const labels = ['Q', 'W', 'E']
-      ctx.fillStyle = '#E4E4E4'
-      ctx.font = 'bold 16px Arial'
+      const labels = ['D', 'F', 'J', 'K']
+      ctx.fillStyle = '#FFFFFF'
+      ctx.font = 'bold 20px Arial'
       ctx.textAlign = 'center'
-      for (let i = 0; i < 3; i++) {
+      ctx.shadowBlur = 5
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)'
+      for (let i = 0; i < 4; i++) {
         const x = i * LANE_WIDTH + LANE_WIDTH / 2
         ctx.fillText(labels[i], x, GAME_HEIGHT - 20)
-
-        if (pressedKeys[labels[i].toLowerCase()]) {
-          ctx.fillStyle = 'rgba(168, 218, 220, 0.25)'
-          ctx.fillRect(i * LANE_WIDTH, HIT_LINE_Y - 40, LANE_WIDTH, 80)
-          ctx.fillStyle = '#E4E4E4'
-        }
       }
+      ctx.shadowBlur = 0
 
       // Update and draw notes
       const audio = audioRef.current
@@ -866,22 +912,49 @@ function RhythmGame() {
 
       notesRef.current.forEach(note => {
         if (!note.hit) {
-          const x = note.lane * LANE_WIDTH + LANE_WIDTH / 2 - 40
+          const x = note.lane * LANE_WIDTH + LANE_WIDTH / 2
+          const color = fretColors[note.lane]
 
-          // Soft pink/lavender note gradient
-          const gradient = ctx.createLinearGradient(x, note.y, x + 80, note.y + NOTE_HEIGHT)
-          gradient.addColorStop(0, '#FFC1CC')
-          gradient.addColorStop(1, '#B39CD0')
-          ctx.fillStyle = gradient
-          ctx.fillRect(x, note.y, 80, NOTE_HEIGHT)
-
-          // Glowing border
-          ctx.strokeStyle = '#FFC1CC'
-          ctx.lineWidth = 2
-          ctx.shadowBlur = 8
-          ctx.shadowColor = 'rgba(255, 193, 204, 0.6)'
-          ctx.strokeRect(x, note.y, 80, NOTE_HEIGHT)
+          // Draw circular note (Guitar Hero style)
+          // Outer glow
+          ctx.shadowBlur = 20
+          ctx.shadowColor = color.glow
+          ctx.fillStyle = color.normal
+          ctx.beginPath()
+          ctx.arc(x, note.y, 32, 0, Math.PI * 2)
+          ctx.fill()
           ctx.shadowBlur = 0
+
+          // Inner highlight
+          const highlightGradient = ctx.createRadialGradient(x - 8, note.y - 8, 0, x, note.y, 32)
+          highlightGradient.addColorStop(0, 'rgba(255, 255, 255, 0.6)')
+          highlightGradient.addColorStop(0.3, 'rgba(255, 255, 255, 0.2)')
+          highlightGradient.addColorStop(1, 'rgba(255, 255, 255, 0)')
+          ctx.fillStyle = highlightGradient
+          ctx.beginPath()
+          ctx.arc(x, note.y, 32, 0, Math.PI * 2)
+          ctx.fill()
+
+          // Border ring
+          ctx.strokeStyle = '#FFFFFF'
+          ctx.lineWidth = 3
+          ctx.shadowBlur = 8
+          ctx.shadowColor = 'rgba(255, 255, 255, 0.8)'
+          ctx.beginPath()
+          ctx.arc(x, note.y, 32, 0, Math.PI * 2)
+          ctx.stroke()
+          ctx.shadowBlur = 0
+
+          // Tail/streak effect as note approaches hit zone
+          const distanceToHit = HIT_LINE_Y - note.y
+          if (distanceToHit < 150 && distanceToHit > 0) {
+            const tailLength = Math.min(80, 150 - distanceToHit)
+            const tailGradient = ctx.createLinearGradient(x, note.y - tailLength, x, note.y)
+            tailGradient.addColorStop(0, `${color.normal}00`)
+            tailGradient.addColorStop(1, color.normal)
+            ctx.fillStyle = tailGradient
+            ctx.fillRect(x - 8, note.y - tailLength, 16, tailLength)
+          }
         }
       })
 
@@ -930,10 +1003,10 @@ function RhythmGame() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       const key = e.key.toLowerCase()
-      if (['q', 'w', 'e'].includes(key)) {
+      if (['d', 'f', 'j', 'k'].includes(key)) {
         setPressedKeys(prev => ({ ...prev, [key]: true }))
 
-        const laneMap = { q: 0, w: 1, e: 2 }
+        const laneMap = { d: 0, f: 1, j: 2, k: 3 }
         const lane = laneMap[key]
 
         const hitNote = notesRef.current.find(note =>
@@ -974,7 +1047,7 @@ function RhythmGame() {
 
     const handleKeyUp = (e) => {
       const key = e.key.toLowerCase()
-      if (['q', 'w', 'e'].includes(key)) {
+      if (['d', 'f', 'j', 'k'].includes(key)) {
         setPressedKeys(prev => ({ ...prev, [key]: false }))
       }
     }
@@ -1006,8 +1079,8 @@ function RhythmGame() {
 
         // Determine which lane was tapped
         const lane = Math.floor(canvasX / LANE_WIDTH)
-        if (lane >= 0 && lane < 3) {
-          const keyMap = ['q', 'w', 'e']
+        if (lane >= 0 && lane < 4) {
+          const keyMap = ['d', 'f', 'j', 'k']
           const key = keyMap[lane]
 
           setPressedKeys(prev => ({ ...prev, [key]: true }))
@@ -1053,7 +1126,7 @@ function RhythmGame() {
     const handleTouchEnd = (e) => {
       e.preventDefault()
       // Release all keys on touch end
-      setPressedKeys({ q: false, w: false, e: false })
+      setPressedKeys({ d: false, f: false, j: false, k: false })
     }
 
     canvas.addEventListener('touchstart', handleTouchStart, { passive: false })
@@ -1064,13 +1137,6 @@ function RhythmGame() {
       canvas.removeEventListener('touchend', handleTouchEnd)
     }
   }, [])
-
-  // Update leaderboard when score changes
-  useEffect(() => {
-    if (score > 0) {
-      setLeaderboard(generateLeaderboard(score))
-    }
-  }, [score])
 
   const handleStop = () => {
     if (audioRef.current) {
@@ -1099,7 +1165,7 @@ function RhythmGame() {
     consecutiveHitsRef.current = 0
     setHitEffects([])
     hitEffectsRef.current = []
-    setHitText(null)
+    setHitTexts([])
     setCountdown(null)
 
     // Reset audio and file state
@@ -1182,32 +1248,24 @@ function RhythmGame() {
             </div>
           </div>
 
-          <div className="game-section">
+          {/* Hidden audio element */}
+          {audioFile && (
+            <audio
+              ref={audioRef}
+              src={audioFile}
+              preload="auto"
+              crossOrigin="anonymous"
+            />
+          )}
+
+          <div className="game-and-leaderboard-wrapper">
+            <div className="game-section">
             <canvas
               ref={canvasRef}
               width="337.5"
               height="600"
               className="equalizer-canvas-backdrop"
             />
-
-            {/* Leaderboard */}
-            {leaderboard.length > 0 && (
-              <div className="leaderboard">
-                <h3 className="leaderboard-title">Top 5</h3>
-                <div className="leaderboard-entries">
-                  {leaderboard.map((entry, index) => (
-                    <div
-                      key={index}
-                      className={`leaderboard-entry ${entry.isPlayer ? 'player-entry' : ''}`}
-                    >
-                      <span className="entry-rank">#{entry.rank}</span>
-                      <span className="entry-name">{entry.name}</span>
-                      <span className="entry-score">{entry.score.toLocaleString()}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             <div className="game-overlay">
               <div className="rhythm-game-header">
@@ -1249,8 +1307,9 @@ function RhythmGame() {
                 </div>
               )}
 
-              {hitText && (
+              {hitTexts.map(hitText => (
                 <div
+                  key={hitText.id}
                   className="hit-text-overlay"
                   style={{
                     left: `${(hitText.lane * LANE_WIDTH + LANE_WIDTH / 2) / GAME_WIDTH * 100}%`,
@@ -1259,7 +1318,7 @@ function RhythmGame() {
                 >
                   HIT!
                 </div>
-              )}
+              ))}
 
               {/* Health warning indicator */}
               {!gameOver && health <= 50 && (
@@ -1297,6 +1356,7 @@ function RhythmGame() {
               />
             </div>
           </div>
+        </div>
         </>
       )}
     </div>
