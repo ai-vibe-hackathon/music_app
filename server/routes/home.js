@@ -48,7 +48,7 @@ router.get('/', async (req, res) => {
       query(
         `SELECT g.*, COUNT(DISTINCT p.id) as playlist_count
          FROM genres g
-         LEFT JOIN playlists p ON g.name = p.genre
+         LEFT JOIN playlists p ON g.id = p.genre_id
          WHERE g.is_featured = true
          GROUP BY g.id
          ORDER BY g.name ASC
@@ -140,7 +140,7 @@ router.get('/featured-genres', async (req, res) => {
     const result = await query(
       `SELECT g.*, COUNT(DISTINCT ps.playlist_id) as playlist_count
        FROM genres g
-       LEFT JOIN playlists p ON g.name = p.genre
+       LEFT JOIN playlists p ON g.id = p.genre_id
        LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
        WHERE g.is_featured = true
        GROUP BY g.id

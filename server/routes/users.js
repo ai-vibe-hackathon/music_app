@@ -5,6 +5,85 @@ import { requireAuth } from '../middleware/auth.js'
 const router = express.Router()
 
 // =====================================================
+// GET /api/users/search - Search for users
+// =====================================================
+router.get('/search', async (req, res) => {
+  try {
+    const { q } = req.query
+
+    if (!q || q.trim().length === 0) {
+      return res.json([])
+    }
+
+    const searchQuery = `
+      SELECT
+        u.id,
+        u.username,
+        u.email,
+        us.total_games_played
+      FROM users u
+      LEFT JOIN user_stats us ON us.user_id = u.id
+      WHERE LOWER(u.username) LIKE LOWER($1)
+      ORDER BY us.total_games_played DESC NULLS LAST
+      LIMIT 20
+    `
+
+    const result = await query(searchQuery, [`%${q}%`])
+
+    // Transform to include mock data
+    const users = result.rows.map(user => ({
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      avatar: '👤',
+      level: Math.floor((user.total_games_played || 0) / 10) + 1
+    }))
+
+    res.json(users)
+  } catch (error) {
+    console.error('Error searching users:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
+// =====================================================
+// POST /api/friends/request - Send friend request
+// =====================================================
+router.post('/friends/request', requireAuth, async (req, res) => {
+  try {
+    const { friendId } = req.body
+    const userId = req.user.userId
+
+    if (!friendId) {
+      return res.status(400).json({ error: 'friendId is required' })
+    }
+
+    if (userId === friendId) {
+      return res.status(400).json({ error: 'Cannot send friend request to yourself' })
+    }
+
+    // Check if friend exists
+    const friendCheck = await query('SELECT id FROM users WHERE id = $1', [friendId])
+    if (friendCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' })
+    }
+
+    // Insert friend request (or do nothing if already exists)
+    await query(
+      `INSERT INTO user_friends (user_id, friend_id, created_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id, friend_id) DO NOTHING`,
+      [userId, friendId]
+    )
+
+    res.json({ success: true, message: 'Friend request sent' })
+  } catch (error) {
+    console.error('Error sending friend request:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
+// =====================================================
 // GET /api/users/:id/profile - Get user profile
 // =====================================================
 router.get('/:id/profile', requireAuth, async (req, res) => {

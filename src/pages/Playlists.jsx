@@ -38,9 +38,8 @@ function Playlists({ onPlaylistSelect }) {
 
   // Filter playlists based on search query
   const filteredPlaylists = playlists.filter(playlist =>
-    playlist.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    playlist.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    playlist.genre?.toLowerCase().includes(searchQuery.toLowerCase())
+    playlist.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    playlist.description?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   // Organize playlists into sections
@@ -143,9 +142,9 @@ function Playlists({ onPlaylistSelect }) {
                     onClick={() => handlePlaylistClick(playlist)}
                   >
                     <div className="playlist-info">
-                      <h3 className="playlist-title">{playlist.title}</h3>
+                      <h3 className="playlist-title">{playlist.name}</h3>
                       <p className="playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="playlist-meta">
@@ -182,9 +181,9 @@ function Playlists({ onPlaylistSelect }) {
                       {isFavorite(playlist.id) ? '❤️' : '🤍'}
                     </button>
                     <div className="playlist-info">
-                      <h3 className="playlist-title">{playlist.title}</h3>
+                      <h3 className="playlist-title">{playlist.name}</h3>
                       <p className="playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="playlist-meta">
@@ -223,7 +222,7 @@ function Playlists({ onPlaylistSelect }) {
                     <div className="playlist-info">
                       <h3 className="playlist-title">{playlist.name}</h3>
                       <p className="playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="playlist-meta">

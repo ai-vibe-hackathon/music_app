@@ -107,8 +107,6 @@ export const FavoritesProvider = ({ children }) => {
           }
           return
         }
-
-        console.log(isFavorited ? 'Removed from favorites' : 'Added to favorites')
       }
     } catch (error) {
       console.error('Error toggling favorite:', error)

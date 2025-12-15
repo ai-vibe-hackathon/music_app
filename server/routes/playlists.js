@@ -12,7 +12,7 @@ router.get('/', async (req, res) => {
     let queryParams = []
 
     if (userId) {
-      // Include favorite status and ownership for authenticated user
+      // Include favorite status for authenticated user
       queryText = `
         SELECT p.*,
           COUNT(ps.song_id) as song_count,
@@ -20,7 +20,7 @@ router.get('/', async (req, res) => {
             SELECT 1 FROM user_favorite_playlists ufp
             WHERE ufp.playlist_id = p.id AND ufp.user_id = $1
           ) as is_favorited,
-          (p.created_by = $1) as is_mine
+          false as is_mine
         FROM playlists p
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         GROUP BY p.id
@@ -61,10 +61,10 @@ router.get('/favorites', async (req, res) => {
     const result = await query(
       `SELECT
         p.id,
-        p.title,
+        p.name,
         p.description,
-        p.cover_emoji,
-        p.genre,
+        p.icon,
+        p.genre_id,
         p.is_featured,
         p.created_at,
         p.updated_at,
@@ -75,7 +75,7 @@ router.get('/favorites', async (req, res) => {
       JOIN playlists p ON p.id = ufp.playlist_id
       LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
       WHERE ufp.user_id = $1
-      GROUP BY p.id, p.title, p.description, p.cover_emoji, p.genre, p.is_featured, p.created_at, p.updated_at, ufp.favorited_at
+      GROUP BY p.id, p.name, p.description, p.icon, p.genre_id, p.is_featured, p.created_at, p.updated_at, ufp.favorited_at
       ORDER BY ufp.favorited_at DESC`,
       [userId]
     )
@@ -161,7 +161,7 @@ router.get('/:id', async (req, res) => {
     let queryParams
 
     if (userId) {
-      // Include favorite status and ownership for authenticated user
+      // Include favorite status for authenticated user
       queryText = `
         SELECT p.*,
           COUNT(ps.song_id) as song_count,
@@ -169,7 +169,7 @@ router.get('/:id', async (req, res) => {
             SELECT 1 FROM user_favorite_playlists ufp
             WHERE ufp.playlist_id = p.id AND ufp.user_id = $1
           ) as is_favorited,
-          (p.created_by = $1) as is_mine
+          false as is_mine
         FROM playlists p
         LEFT JOIN playlist_songs ps ON p.id = ps.playlist_id
         WHERE p.id = $2

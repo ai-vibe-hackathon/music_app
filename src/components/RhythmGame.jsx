@@ -1,11 +1,13 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import './RhythmGame.scss'
 
 // Backend URL - uses environment variable in Docker, falls back to localhost
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function RhythmGame() {
-  const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
+  console.log('=== RhythmGame component mounted ===')
+
+  const [gameState, setGameState] = useState('idle') // idle, countdown, playing, gameover
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
   const [score, setScore] = useState(0)
@@ -22,6 +24,7 @@ function RhythmGame() {
   const [countdown, setCountdown] = useState(null)
   const [health, setHealth] = useState(100)
   const [gameOver, setGameOver] = useState(false)
+  const [highScore, setHighScore] = useState(0)
   const [consecutiveHits, setConsecutiveHits] = useState(0)
   const [useStoredNotes, setUseStoredNotes] = useState(false)
   const [generatedNotes, setGeneratedNotes] = useState([])
@@ -41,23 +44,90 @@ function RhythmGame() {
   const nextEffectIdRef = useRef(0)
   const healthRef = useRef(100)
   const consecutiveHitsRef = useRef(0)
+  const abortControllerRef = useRef(null)
+  const songLoadedRef = useRef(false) // Track if song has been loaded
 
   // Check for pre-selected song from localStorage on mount
   useEffect(() => {
-    const selectedSong = localStorage.getItem('selectedSong')
-    if (selectedSong) {
-      try {
-        const song = JSON.parse(selectedSong)
-        // Clear the selected song from localStorage after reading
-        localStorage.removeItem('selectedSong')
+    console.log('=== useEffect for localStorage check running ===')
 
-        // Auto-load the song
-        if (song.youtube_url) {
-          setYoutubeUrl(song.youtube_url)
-          handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
-        }
-      } catch (error) {
-        console.error('Failed to load selected song:', error)
+    const selectedSong = localStorage.getItem('selectedSong')
+    console.log('selectedSong from localStorage:', selectedSong)
+
+    if (!selectedSong) {
+      console.log('No selected song found in localStorage')
+      return
+    }
+
+    // Use a flag in localStorage to track if we've already started loading
+    const loadingStarted = localStorage.getItem('song_loading_started')
+    if (loadingStarted) {
+      console.log('Song loading already started, skipping')
+      return
+    }
+
+    try {
+      const song = JSON.parse(selectedSong)
+      console.log('Parsed song object:', song)
+
+      // Mark that we're starting to load BEFORE anything else
+      // This persists across React Strict Mode remounts
+      localStorage.setItem('song_loading_started', 'true')
+
+      // Clear the selected song from localStorage immediately to prevent double-processing
+      localStorage.removeItem('selectedSong')
+
+      // Auto-load the song
+      if (song.youtube_url) {
+        console.log('Song has youtube_url, will call handleYoutubeLoad in 100ms')
+
+        // Store song data for handleYoutubeLoad to use
+        const songUrl = song.youtube_url
+        const songName = `${song.name} - ${song.artist_name}`
+
+        // Don't set countdown state here - let handleYoutubeLoad call startCountdown when ready
+        // Use setTimeout to ensure handleYoutubeLoad is called after component is fully mounted
+        const timeoutId = setTimeout(() => {
+          console.log('Timeout fired, calling handleYoutubeLoad...')
+          // Call the function that will be defined later
+          handleYoutubeLoad(songUrl, songName).finally(() => {
+            // Clear the flag when loading completes (success or failure)
+            localStorage.removeItem('song_loading_started')
+          })
+        }, 100)
+
+        // Don't return cleanup function - let the timeout fire even if component unmounts
+        // The localStorage flag will prevent double-loading
+      } else {
+        console.log('Song has no youtube_url!')
+        localStorage.removeItem('song_loading_started')
+      }
+    } catch (error) {
+      console.error('Failed to load selected song:', error)
+      localStorage.removeItem('song_loading_started')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // Only run once on mount - handleYoutubeLoad will be available when timeout fires
+
+  // Load high score
+  useEffect(() => {
+    const saved = localStorage.getItem('rhythm_game_high_score')
+    if (saved) setHighScore(parseInt(saved))
+  }, [])
+
+  // Update high score
+  useEffect(() => {
+    if (score > highScore) {
+      setHighScore(score)
+      localStorage.setItem('rhythm_game_high_score', score.toString())
+    }
+  }, [score, highScore])
+
+  // Cleanup: abort any pending requests on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
       }
     }
   }, [])
@@ -189,10 +259,38 @@ function RhythmGame() {
     }, 300)
   }
 
-  const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
-    const url = urlOverride || youtubeUrl
-    if (!url.trim()) return
+  const startCountdown = useCallback(() => {
+    console.log('=== startCountdown called ===')
+    console.log('Setting gameState to countdown and countdown to 3')
+    setGameState('countdown')
+    setCountdown(3)
+  }, [])
 
+  const handleYoutubeLoad = useCallback(async (urlOverride = null, nameOverride = null) => {
+    console.log('=== handleYoutubeLoad called ===')
+    console.log('urlOverride:', urlOverride)
+    console.log('nameOverride:', nameOverride)
+    console.log('youtubeUrl state:', youtubeUrl)
+
+    const url = urlOverride || youtubeUrl
+    console.log('Final URL to load:', url)
+
+    if (!url.trim()) {
+      console.log('URL is empty, returning early')
+      return
+    }
+
+    // Abort any previous request
+    if (abortControllerRef.current) {
+      console.log('Aborting previous request')
+      abortControllerRef.current.abort()
+    }
+
+    // Create new abort controller for this request
+    abortControllerRef.current = new AbortController()
+    const controller = abortControllerRef.current
+
+    console.log('Setting loading state...')
     setIsLoadingYoutube(true)
     setLoadingProgress('Fetching video info...')
 
@@ -206,8 +304,11 @@ function RhythmGame() {
       }
 
       // First, get video info with timeout
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 30000) // 30 second timeout
+      const timeoutId = setTimeout(() => {
+        if (abortControllerRef.current === controller) {
+          controller.abort()
+        }
+      }, 30000) // 30 second timeout
 
       const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(url)}`, {
         signal: controller.signal
@@ -226,11 +327,14 @@ function RhythmGame() {
       setLoadingProgress(`Analyzing: ${info.title}...`)
 
       // Generate notes using Madmom (this may take a while)
-      const notesController = new AbortController()
-      const notesTimeoutId = setTimeout(() => notesController.abort(), 120000) // 2 minute timeout for analysis
+      const notesTimeoutId = setTimeout(() => {
+        if (abortControllerRef.current === controller) {
+          controller.abort()
+        }
+      }, 120000) // 2 minute timeout for analysis
 
       const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(url)}&difficulty=medium`, {
-        signal: notesController.signal
+        signal: controller.signal
       })
       clearTimeout(notesTimeoutId)
 
@@ -292,43 +396,66 @@ function RhythmGame() {
       // Start countdown immediately
       startCountdown()
 
-      // Hide song selection after a brief moment to show countdown
-      setTimeout(() => {
-        setShowSongSelection(false)
-      }, 100)
-
     } catch (error) {
       console.error('YouTube load failed:', error);
-      if (error.name === 'AbortError') {
-        alert('Request timed out. The video might be too long or the server is busy.')
-      } else {
-        alert('Failed to load YouTube audio. Make sure the backend server is running.')
-      }
-      setLoadingProgress('')
-      setIsLoadingYoutube(false)
-    }
-  }
 
-  const startCountdown = () => {
-    setGameState('countdown')
-    setCountdown(3)
-  }
+      // Only show error if this controller is still the active one
+      // (not replaced by a new request)
+      if (abortControllerRef.current === controller) {
+        if (error.name === 'AbortError') {
+          alert('Request timed out. The video might be too long or the server is busy.')
+        } else {
+          alert('Failed to load YouTube audio. Make sure the backend server is running.')
+        }
+        setLoadingProgress('')
+        setIsLoadingYoutube(false)
+      }
+      // If it's not the active controller, silently ignore (was cancelled by new request)
+    }
+  }, [youtubeUrl, startCountdown])
 
   // Countdown effect
   useEffect(() => {
     if (countdown === null) return
 
     if (countdown === 0) {
+      console.log('Countdown finished! Setting game state to playing and starting audio...')
       setGameState('playing')
+      setCountdown(null)
+
       // Start playing
       if (audioRef.current && audioFile) {
-        console.log('Countdown finished, attempting to play audio...')
+        console.log('Audio file loaded:', audioFile)
+        console.log('Audio element:', audioRef.current)
+        console.log('Audio readyState:', audioRef.current.readyState)
+
         // Wait for audio to be ready before playing
         const attemptPlay = () => {
-          if (audioRef.current) {
-            // Check if audio has loaded enough to play
-            if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA or higher
-              console.log('Audio ready, calling play()')
+          if (!audioRef.current) {
+            console.error('Audio ref lost!')
+            return
+          }
+
+          // Check if audio has loaded enough to play
+          if (audioRef.current.readyState >= 2) { // HAVE_CURRENT_DATA or higher
+            console.log('Audio ready (readyState:', audioRef.current.readyState, '), calling play()...')
+
+            // Resume audio context first if needed
+            if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+              console.log('Resuming audio context first...')
+              audioContextRef.current.resume().then(() => {
+                console.log('Audio context resumed, state:', audioContextRef.current.state)
+                audioRef.current.play()
+                  .then(() => {
+                    console.log('Audio playing successfully!')
+                    setIsPlaying(true)
+                  })
+                  .catch(error => {
+                    console.error('Failed to play audio:', error)
+                    alert('Failed to start audio. Please try again.')
+                  })
+              })
+            } else {
               audioRef.current.play()
                 .then(() => {
                   console.log('Audio playing successfully!')
@@ -344,25 +471,29 @@ function RhythmGame() {
                           console.log('Audio playing successfully on retry!')
                           setIsPlaying(true)
                         })
-                        .catch(e => console.error('Retry failed:', e))
+                        .catch(e => {
+                          console.error('Retry failed:', e)
+                          alert('Failed to start audio after retry. Please refresh and try again.')
+                        })
                     }
                   }, 200)
                 })
-            } else {
-              // Audio not ready yet, wait a bit and try again
-              console.log('Audio not ready (readyState:', audioRef.current.readyState, '), waiting...')
-              setTimeout(attemptPlay, 100)
             }
+          } else {
+            // Audio not ready yet, wait a bit and try again
+            console.log('Audio not ready yet (readyState:', audioRef.current.readyState, '), waiting 100ms...')
+            setTimeout(attemptPlay, 100)
           }
         }
 
-        attemptPlay()
-        if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
-          console.log('Resuming audio context...')
-          audioContextRef.current.resume()
-        }
+        // Give it a tiny delay to ensure countdown state has fully updated
+        setTimeout(attemptPlay, 50)
+      } else {
+        console.error('Cannot play audio - missing audioRef or audioFile!', {
+          hasAudioRef: !!audioRef.current,
+          audioFile
+        })
       }
-      setCountdown(null)
       return
     }
 
@@ -1210,155 +1341,83 @@ function RhythmGame() {
 
   return (
     <div className="rhythm-game-container">
-      <div className="game-top-bar">
-        <button
-          onClick={() => {
-            // Stop audio
-            if (audioRef.current) {
-              audioRef.current.pause()
-              audioRef.current.currentTime = 0
-              setIsPlaying(false)
-            }
-            // Reset game state
-            setScore(0)
-            setCombo(0)
-            setMultiplier(1)
-            setHealth(100)
-            setGameOver(false)
-            setCountdown(null)
-            setConsecutiveHits(0)
-            healthRef.current = 100
-            comboRef.current = 0
-            consecutiveHitsRef.current = 0
-            notesRef.current = []
-            hitEffectsRef.current = []
-            // Navigate back to games page
-            window.history.pushState({}, '', '/games')
-            window.dispatchEvent(new PopStateEvent('popstate'))
-          }}
-          className="back-to-selection-btn"
-        >
-          ← Back to Games
-        </button>
-        <div className="selected-song-info-compact">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M9 18V5l12-2v13"></path>
-                <circle cx="6" cy="18" r="3"></circle>
-                <circle cx="18" cy="16" r="3"></circle>
-              </svg>
-              <span className="selected-song-name-compact">{fileName}</span>
-            </div>
+      <h1 className="rhythm-game__title">Rhythm Game</h1>
+
+      <div className="rhythm-game__game-area">
+        <div className="rhythm-game__hud">
+          <div className="rhythm-game__stat">
+            <span className="rhythm-game__stat-label">Score:</span>
+            <span className="rhythm-game__stat-value">{score}</span>
           </div>
-
-          {/* Hidden audio element */}
-          {audioFile && (
-            <audio
-              ref={audioRef}
-              src={audioFile}
-              preload="auto"
-              crossOrigin="anonymous"
-            />
-          )}
-
-          <div className="game-and-leaderboard-wrapper">
-            <div className="game-section">
-            <canvas
-              ref={canvasRef}
-              width="337.5"
-              height="600"
-              className="equalizer-canvas-backdrop"
-            />
-
-            <div className="game-overlay">
-              <div className="rhythm-game-header">
-                <h2 className="score">Score: {score}</h2>
-                <div className="health-container">
-                  <div className="health-label">Health:</div>
-                  <div className="health-bar-outer">
-                    <div
-                      className="health-bar-inner"
-                      style={{
-                        width: `${health}%`,
-                        backgroundColor: health <= 20 ? '#FFC1CC' : health <= 50 ? '#B39CD0' : '#A8DADC',
-                        boxShadow: health <= 20
-                          ? '0 0 10px rgba(255, 193, 204, 0.8)'
-                          : health <= 50
-                            ? '0 0 10px rgba(179, 156, 208, 0.8)'
-                            : '0 0 10px rgba(168, 218, 220, 0.8)',
-                        transition: 'width 0.3s ease, background-color 0.3s ease'
-                      }}
-                    />
-                  </div>
-                  <div className="health-value">{health}%</div>
-                </div>
-              </div>
-
-              {countdown !== null && (
-                <div className="countdown-overlay">
-                  <div className="countdown-number">
-                    {countdown === 0 ? 'GO!' : countdown}
-                  </div>
-                </div>
-              )}
-
-              {combo > 0 && (
-                <div className="combo-overlay">
-                  <span className="combo-text">
-                    {combo} Combo! × {multiplier.toFixed(1)}
-                  </span>
-                </div>
-              )}
-
-              {hitTexts.map(hitText => (
-                <div
-                  key={hitText.id}
-                  className="hit-text-overlay"
-                  style={{
-                    left: `${(hitText.lane * LANE_WIDTH + LANE_WIDTH / 2) / GAME_WIDTH * 100}%`,
-                    opacity: hitText.opacity
-                  }}
-                >
-                  HIT!
-                </div>
-              ))}
-
-              {/* Health warning indicator */}
-              {!gameOver && health <= 50 && (
-                <div className="health-warning-overlay">
-                  <span className="health-warning-text" style={{
-                    color: health <= 20 ? '#FFC1CC' : '#B39CD0',
-                    textShadow: health <= 20
-                      ? '0 0 10px rgba(255, 193, 204, 0.8)'
-                      : '0 0 10px rgba(179, 156, 208, 0.8)'
-                  }}>
-                    {getHealthState(health).message}
-                  </span>
-                </div>
-              )}
-
-              {/* Game Over overlay */}
-              {gameOver && (
-                <div className="game-over-overlay">
-                  <div className="game-over-content">
-                    <h2 className="game-over-title">Game Over!</h2>
-                    <p className="game-over-score">Final Score: {score}</p>
-                    <p className="game-over-combo">Best Combo: {combo}</p>
-                    <button onClick={handleStop} className="restart-btn">
-                      Play Again
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <canvas
-                ref={gameCanvasRef}
-                width={GAME_WIDTH}
-                height={GAME_HEIGHT}
-                className="game-canvas"
-              />
-            </div>
+          <div className="rhythm-game__stat">
+            <span className="rhythm-game__stat-label">Combo:</span>
+            <span className="rhythm-game__stat-value">{combo}x (×{multiplier.toFixed(1)})</span>
+          </div>
+          <div className="rhythm-game__stat">
+            <span className="rhythm-game__stat-label">Health:</span>
+            <span className="rhythm-game__stat-value">{health}%</span>
           </div>
         </div>
+
+        <div className="rhythm-game__canvas-wrapper">
+          {/* <canvas
+            ref={canvasRef}
+            width="337.5"
+            height="600"
+            className="equalizer-canvas-backdrop"
+          /> */}
+
+            <canvas
+              ref={gameCanvasRef}
+              width={GAME_WIDTH}
+              height={GAME_HEIGHT}
+              className="rhythm-game__canvas"
+            />
+
+            {hitTexts.map(hitText => (
+              <div
+                key={hitText.id}
+                className="hit-text-overlay"
+                style={{
+                  left: `${(hitText.lane * LANE_WIDTH + LANE_WIDTH / 2) / GAME_WIDTH * 100}%`,
+                  opacity: hitText.opacity
+                }}
+              >
+                HIT!
+              </div>
+            ))}
+
+          {countdown !== null && (
+            <div className="rhythm-game__countdown">
+              {countdown === 0 ? 'GO!' : countdown}
+            </div>
+          )}
+
+          {gameState === 'gameover' && (
+            <div className="rhythm-game__gameover">
+              <h2>Game Over!</h2>
+              <p className="rhythm-game__final-score">Final Score: {score}</p>
+              <p className="rhythm-game__final-combo">Max Combo: {combo}x</p>
+              <p className="rhythm-game__final-health">Final Health: {health}%</p>
+              {score === highScore && score > 0 && (
+                <p className="rhythm-game__new-record">🎉 New High Score! 🎉</p>
+              )}
+              <button onClick={handleStop} className="rhythm-game__retry-btn">
+                Play Again
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {audioFile && (
+        <audio
+          ref={audioRef}
+          src={audioFile}
+          preload="auto"
+          crossOrigin="anonymous"
+        />
+      )}
     </div>
   )
 }

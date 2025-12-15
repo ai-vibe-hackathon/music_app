@@ -236,7 +236,8 @@ router.get('/', async (req, res) => {
         SELECT m.*,
           s1.name as song1_name, a1.name as artist1_name,
           s2.name as song2_name, a2.name as artist2_name,
-          EXISTS(SELECT 1 FROM mashup_likes ml WHERE ml.mashup_id = m.id AND ml.user_id = $1) as is_liked
+          EXISTS(SELECT 1 FROM mashup_likes ml WHERE ml.mashup_id = m.id AND ml.user_id = $1) as is_liked,
+          (m.created_by = $1) as is_mine
         FROM mashups m
         JOIN songs s1 ON m.song1_id = s1.id
         LEFT JOIN artists a1 ON s1.artist_id = a1.id
@@ -334,6 +335,49 @@ router.get('/:id', async (req, res) => {
 })
 
 /**
+ * GET /api/mashup/:id/audio
+ * Get mashup audio URLs for playback
+ */
+router.get('/:id/audio', async (req, res) => {
+  try {
+    const { id } = req.params
+
+    // Fetch mashup with song YouTube URLs
+    const result = await query(
+      `SELECT
+        m.id,
+        m.vocal_source,
+        m.instrumental_source,
+        s1.youtube_url as song1_youtube_url,
+        s2.youtube_url as song2_youtube_url
+       FROM mashups m
+       LEFT JOIN songs s1 ON m.song1_id = s1.id
+       LEFT JOIN songs s2 ON m.song2_id = s2.id
+       WHERE m.id = $1`,
+      [id]
+    )
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Mashup not found' })
+    }
+
+    const mashup = result.rows[0]
+
+    // Return the YouTube URLs for both tracks
+    // The frontend will handle dual playback
+    res.json({
+      song1_url: mashup.song1_youtube_url,
+      song2_url: mashup.song2_youtube_url,
+      vocal_source: mashup.vocal_source,
+      instrumental_source: mashup.instrumental_source
+    })
+  } catch (error) {
+    console.error('Error fetching mashup audio:', error)
+    res.status(500).json({ error: 'Failed to fetch mashup audio' })
+  }
+})
+
+/**
  * POST /api/mashup/:id/like
  * Like a mashup
  */
@@ -384,6 +428,56 @@ router.delete('/:id/like', async (req, res) => {
   } catch (error) {
     console.error('Error unliking mashup:', error)
     res.status(500).json({ error: 'Failed to unlike mashup' })
+  }
+})
+
+/**
+ * DELETE /api/mashup/:id
+ * Delete a mashup (only if user is the creator or admin)
+ */
+router.delete('/:id', async (req, res) => {
+  try {
+    const userId = req.user?.id
+    const { id: mashupId } = req.params
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    // Check if mashup exists and user is the creator
+    const mashupCheck = await query(
+      'SELECT id, created_by FROM mashups WHERE id = $1',
+      [mashupId]
+    )
+
+    if (mashupCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Mashup not found' })
+    }
+
+    const mashup = mashupCheck.rows[0]
+
+    // Only allow deletion if user is the creator
+    if (mashup.created_by !== userId) {
+      return res.status(403).json({ error: 'You can only delete your own mashups' })
+    }
+
+    // Delete related likes first (foreign key constraint)
+    await query(
+      'DELETE FROM mashup_likes WHERE mashup_id = $1',
+      [mashupId]
+    )
+
+    // Delete the mashup
+    await query(
+      'DELETE FROM mashups WHERE id = $1',
+      [mashupId]
+    )
+
+    res.json({ message: 'Mashup deleted successfully' })
+
+  } catch (error) {
+    console.error('Error deleting mashup:', error)
+    res.status(500).json({ error: 'Failed to delete mashup' })
   }
 })
 

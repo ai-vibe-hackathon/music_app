@@ -4,6 +4,74 @@ import { fetchArtistImage, generatePlaceholderImage } from '../utils/artistImage
 
 const router = express.Router()
 
+// Search for artists
+router.get('/search', async (req, res) => {
+  try {
+    const { q } = req.query
+
+    if (!q || q.trim().length === 0) {
+      return res.json([])
+    }
+
+    const result = await query(
+      `SELECT a.*, COUNT(DISTINCT s.id) as song_count
+       FROM artists a
+       LEFT JOIN songs s ON a.id = s.artist_id
+       WHERE LOWER(a.name) LIKE LOWER($1)
+       GROUP BY a.id
+       ORDER BY song_count DESC
+       LIMIT 20`,
+      [`%${q}%`]
+    )
+
+    // Transform to include mock data
+    const artists = result.rows.map(artist => ({
+      id: artist.id,
+      name: artist.name,
+      avatar: '🎤',
+      genre: artist.genre || 'Music',
+      verified: artist.song_count > 5,
+      followers: Math.floor(Math.random() * 10000) + 1000,
+      image_url: artist.image_url
+    }))
+
+    res.json(artists)
+  } catch (error) {
+    console.error('Error searching artists:', error)
+    res.status(500).json({ error: 'Failed to search artists' })
+  }
+})
+
+// Follow an artist (updated to match frontend call pattern)
+router.post('/:id/follow', async (req, res) => {
+  try {
+    const { id: artistId } = req.params
+    const userId = req.user?.userId || req.body.userId
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentication required' })
+    }
+
+    // Check if artist exists
+    const artistCheck = await query('SELECT id FROM artists WHERE id = $1', [artistId])
+    if (artistCheck.rows.length === 0) {
+      return res.status(404).json({ error: 'Artist not found' })
+    }
+
+    await query(
+      `INSERT INTO user_followed_artists (user_id, artist_id, followed_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id, artist_id) DO NOTHING`,
+      [userId, artistId]
+    )
+
+    res.json({ success: true, message: 'Artist followed successfully' })
+  } catch (error) {
+    console.error('Error following artist:', error)
+    res.status(500).json({ error: 'Failed to follow artist' })
+  }
+})
+
 // Fetch and update artist images
 router.post('/fetch-images', async (req, res) => {
   try {

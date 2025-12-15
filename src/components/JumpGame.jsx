@@ -184,10 +184,15 @@ function JumpGame({ onBack }) {
       )
 
       if (!notesResponse.ok) {
-        throw new Error('Failed to fetch notes')
+        const errorData = await notesResponse.json().catch(() => ({}))
+        throw new Error(errorData.message || 'Failed to fetch notes')
       }
 
       const notesData = await notesResponse.json()
+
+      if (!notesData.success || !notesData.notes || notesData.notes.length === 0) {
+        throw new Error('No notes generated for this song')
+      }
 
       // Convert notes to hit circles with random positions
       const generatedCircles = notesData.notes.map(note => ({
@@ -213,7 +218,7 @@ function JumpGame({ onBack }) {
       startCountdown()
     } catch (error) {
       console.error('Error fetching song:', error)
-      alert('Failed to load song. Please try again.')
+      alert(`Failed to load song: ${error.message}. Please try again.`)
       setLoadingProgress('')
     } finally {
       setIsLoadingSong(false)

@@ -64,34 +64,33 @@ function Games({ onGameSelect, onSongSelect }) {
   const fetchUserPlaylists = async () => {
     setLoadingPlaylists(true)
     try {
-      // Fetch both favorited playlists and all playlists
-      const [favoritesResponse, allPlaylistsResponse] = await Promise.all([
-        fetch(`${API_URL}/api/playlists/favorites`, {
-          headers: {
-            'Authorization': `Bearer ${user?.token}`
-          }
-        }),
-        fetch(`${API_URL}/api/playlists`, {
-          headers: {
-            'Authorization': `Bearer ${user?.token}`
-          }
+      const token = localStorage.getItem('auth_token')
+
+      // Fetch all playlists (API already marks is_mine and is_favorited)
+      const response = await fetch(`${API_URL}/api/playlists`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (response.ok) {
+        const allPlaylists = await response.json()
+
+        // Filter to only show playlists that are either created by user or favorited
+        const userPlaylists = allPlaylists.filter(p => p.is_mine || p.is_favorited)
+
+        // Sort: favorited first, then by creation date
+        userPlaylists.sort((a, b) => {
+          if (a.is_favorited && !b.is_favorited) return -1
+          if (!a.is_favorited && b.is_favorited) return 1
+          return new Date(b.created_at) - new Date(a.created_at)
         })
-      ])
 
-      const favorites = favoritesResponse.ok ? await favoritesResponse.json() : []
-      const allPlaylists = allPlaylistsResponse.ok ? await allPlaylistsResponse.json() : []
-
-      // Combine and deduplicate (favorites take precedence)
-      const favoriteIds = new Set(favorites.map(p => p.id))
-      const nonFavoritePlaylists = allPlaylists.filter(p => !favoriteIds.has(p.id) && !p.is_featured)
-
-      // Combine: favorites first, then user-created playlists
-      const combined = [
-        ...favorites.map(p => ({ ...p, is_favorited: true })),
-        ...nonFavoritePlaylists.map(p => ({ ...p, is_favorited: false }))
-      ]
-
-      setPlaylists(combined)
+        setPlaylists(userPlaylists)
+      } else {
+        console.error('Playlists fetch failed:', response.status, response.statusText)
+        setPlaylists([])
+      }
     } catch (error) {
       console.error('Error fetching playlists:', error)
       setPlaylists([])
@@ -233,11 +232,12 @@ function Games({ onGameSelect, onSongSelect }) {
                         className="games__playlist-card"
                         onClick={() => handlePlaylistClick(playlist)}
                       >
-                        <div className="playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</div>
+                        <div className="playlist-icon">{playlist.icon || '🎵'}</div>
                         <div className="playlist-info">
                           <h4 className="playlist-name">
-                            {playlist.title || playlist.name}
+                            {playlist.name}
                             {playlist.is_favorited && <span className="favorite-badge">⭐</span>}
+                            {playlist.is_mine && <span className="mine-badge">👤</span>}
                           </h4>
                           <p className="playlist-meta">
                             {playlist.song_count} {playlist.song_count === 1 ? 'song' : 'songs'}

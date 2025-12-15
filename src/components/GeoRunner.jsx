@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import './GeoRunner.scss'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function GeoRunner() {
+  const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
   const [gameStarted, setGameStarted] = useState(false)
   const [score, setScore] = useState(0)
   const [highScore, setHighScore] = useState(0)
@@ -25,6 +26,7 @@ function GeoRunner() {
   const analyserRef = useRef(null)
   const dataArrayRef = useRef(null)
   const previousSpectrumRef = useRef(null)
+  const abortControllerRef = useRef(null)
   const beatHistoryRef = useRef({
     bass: [],
     mid: [],
@@ -57,6 +59,7 @@ function GeoRunner() {
 
   // Check for pre-selected song from localStorage on mount
   useEffect(() => {
+    let timeoutId
     const selectedSong = localStorage.getItem('selectedSong')
     if (selectedSong) {
       try {
@@ -64,13 +67,28 @@ function GeoRunner() {
         // Clear the selected song from localStorage after reading
         localStorage.removeItem('selectedSong')
 
-        // Auto-load the song
+        // Auto-load the song with a slight delay
         if (song.youtube_url) {
           setYoutubeUrl(song.youtube_url)
-          handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
+          timeoutId = setTimeout(() => {
+            handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
+          }, 100)
         }
       } catch (error) {
         console.error('Failed to load selected song:', error)
+      }
+    }
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId)
+    }
+  }, [])
+
+  // Cleanup: abort any pending requests on unmount
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort()
       }
     }
   }, [])
@@ -120,9 +138,23 @@ function GeoRunner() {
     setFileName(`${track.title} - ${track.artist}`)
   }
 
-  const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
+  const startCountdown = useCallback(() => {
+    setGameState('countdown')
+    setCountdown(3)
+  }, [])
+
+  const handleYoutubeLoad = useCallback(async (urlOverride = null, nameOverride = null) => {
     const url = urlOverride || youtubeUrl
     if (!url.trim()) return
+
+    // Abort any previous request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort()
+    }
+
+    // Create new abort controller for this request
+    abortControllerRef.current = new AbortController()
+    const controller = abortControllerRef.current
 
     setIsLoadingYoutube(true)
     setLoadingProgress('Fetching video info...')
@@ -135,8 +167,11 @@ function GeoRunner() {
         return
       }
 
-      const controller = new AbortController()
-      const timeoutId = setTimeout(() => controller.abort(), 30000)
+      const timeoutId = setTimeout(() => {
+        if (abortControllerRef.current === controller) {
+          controller.abort()
+        }
+      }, 30000)
 
       const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(url)}`, {
         signal: controller.signal
@@ -154,11 +189,14 @@ function GeoRunner() {
       const info = await infoResponse.json()
       setLoadingProgress(`Analyzing: ${info.title}...`)
 
-      const notesController = new AbortController()
-      const notesTimeoutId = setTimeout(() => notesController.abort(), 120000)
+      const notesTimeoutId = setTimeout(() => {
+        if (abortControllerRef.current === controller) {
+          controller.abort()
+        }
+      }, 120000)
 
       const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(url)}&difficulty=medium`, {
-        signal: notesController.signal
+        signal: controller.signal
       })
       clearTimeout(notesTimeoutId)
 
@@ -199,24 +237,25 @@ function GeoRunner() {
 
     } catch (error) {
       console.error('YouTube load failed:', error)
-      if (error.name === 'AbortError') {
-        alert('Request timed out. The video might be too long or the server is busy.')
-      } else {
-        alert('Failed to load YouTube audio. Make sure the backend server is running.')
-      }
-      setLoadingProgress('')
-      setIsLoadingYoutube(false)
-    }
-  }
 
-  const startCountdown = () => {
-    setCountdown(3)
-  }
+      // Only show error if this controller is still the active one
+      if (abortControllerRef.current === controller) {
+        if (error.name === 'AbortError') {
+          alert('Request timed out. The video might be too long or the server is busy.')
+        } else {
+          alert('Failed to load YouTube audio. Make sure the backend server is running.')
+        }
+        setLoadingProgress('')
+        setIsLoadingYoutube(false)
+      }
+    }
+  }, [youtubeUrl, startCountdown])
 
   useEffect(() => {
     if (countdown === null) return
 
     if (countdown === 0) {
+      setGameState('playing')
       setGameStarted(true)
       if (audioRef.current) {
         audioRef.current.play()
@@ -606,6 +645,7 @@ function GeoRunner() {
         }
         if (gameState.player.y <= CEILING_Y) {
           setGameOver(true)
+          setGameState('gameover')
           if (audioRef.current) {
             audioRef.current.pause()
             setIsPlaying(false)
@@ -626,6 +666,7 @@ function GeoRunner() {
 
           if (checkCollision(gameState.player, obstacle)) {
             setGameOver(true)
+            setGameState('gameover')
             if (audioRef.current) {
               audioRef.current.pause()
               setIsPlaying(false)
@@ -735,95 +776,102 @@ function GeoRunner() {
 
   return (
     <div className="geo-runner-container">
-      <div className="geo-runner-header">
-        <h1 className="geo-runner-title">Rhythm Runner</h1>
-        <button
-          onClick={() => {
-            if (audioRef.current) {
-              audioRef.current.pause()
-              audioRef.current.currentTime = 0
-              setIsPlaying(false)
-            }
-            setGameStarted(false)
-            setGameOver(false)
-            setScore(0)
-            setCountdown(null)
-            spawnedBeatsRef.current.clear()
-            gameStateRef.current.player.y = GROUND_Y
-            gameStateRef.current.player.velocityY = 0
-            gameStateRef.current.player.isJumping = false
-            gameStateRef.current.obstacles = []
-            gameStateRef.current.score = 0
-            gameStateRef.current.gameSpeed = 6
-            // Navigate back to games page
-            window.history.pushState({}, '', '/games')
-            window.dispatchEvent(new PopStateEvent('popstate'))
-          }}
-          className="back-to-selection-btn"
-        >
-          ← Back to Games
-        </button>
-      </div>
+      <button
+        className="geo-runner__back-btn"
+        onClick={() => {
+          // Stop audio
+          if (audioRef.current) {
+            audioRef.current.pause()
+            audioRef.current.currentTime = 0
+            setIsPlaying(false)
+          }
+          // Navigate back to games page
+          window.history.pushState({}, '', '/games')
+          window.dispatchEvent(new PopStateEvent('popstate'))
+        }}
+      >
+        ← Back to Games
+      </button>
 
-      <div className="selected-song">
-            <div className="song-info">
-              <span className="now-playing">Now Playing:</span>
-              <span className="song-name">{fileName}</span>
+      <h1 className="geo-runner-header">Rhythm Runner</h1>
+
+      {gameState === 'setup' && (
+        <div className="geo-runner__setup">
+          <div className="geo-runner-instructions">
+            <h3>How to Play:</h3>
+            <p>• Hold SPACE or CLICK to fly upward</p>
+            <p>• Release to fall downward</p>
+            <p>• Avoid hitting the ceiling or obstacles</p>
+            <p>• Obstacles spawn to the beat of the music</p>
+            <p>• Survive as long as possible!</p>
+          </div>
+
+          <div className="geo-runner__high-score">
+            High Score: {highScore}
+          </div>
+        </div>
+      )}
+
+      {(gameState === 'countdown' || gameState === 'playing' || gameState === 'gameover') && (
+        <div className="geo-runner__game-area">
+          <div className="geo-runner__hud">
+            <div className="geo-runner__stat">
+              <span className="geo-runner__stat-label">Score:</span>
+              <span className="geo-runner__stat-value">{score}</span>
             </div>
           </div>
 
-          <div className="geo-runner-section">
-            <div className="game-content-wrapper">
-              <div className="geo-runner-wrapper">
-                <canvas
-                  ref={canvasRef}
-                  width={CANVAS_WIDTH}
-                  height={CANVAS_HEIGHT}
-                  className="georunner-canvas"
-                />
-                {countdown !== null && (
-                  <div className="countdown-overlay">
-                    <div className="countdown-number">
-                      {countdown === 0 ? 'GO!' : countdown}
-                    </div>
-                  </div>
-                )}
-                {gameOver && (
-                  <div className="game-over-overlay">
-                    <button
-                      onClick={() => {
-                        // Navigate back to games page to select another song
-                        window.history.pushState({}, '', '/games')
-                        window.dispatchEvent(new PopStateEvent('popstate'))
-                      }}
-                      className="reset-btn"
-                    >
-                      🔄 Select New Song
-                    </button>
-                  </div>
-                )}
-
-                <div className="georunner-instructions">
-                  <p>Hold <strong>SPACE/CLICK</strong> to {gameOver ? 'restart and ' : ''}fly • Release to fall</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {audioFile && (
-            <audio
-              ref={audioRef}
-              src={audioFile}
-              crossOrigin="anonymous"
-              loop
-              onError={(e) => {
-                console.error('Audio playback error:', e.target.error)
-                alert(`Audio loading failed. Error: ${e.target.error?.message || 'Unknown error'}. Please try a different song.`)
-                setAudioFile(null)
-                setFileName('')
-              }}
+          <div className="geo-runner__canvas-wrapper">
+            <canvas
+              ref={canvasRef}
+              width={CANVAS_WIDTH}
+              height={CANVAS_HEIGHT}
+              className="georunner-canvas"
             />
-          )}
+
+            {countdown !== null && (
+              <div className="geo-runner__countdown">
+                {countdown === 0 ? 'GO!' : countdown}
+              </div>
+            )}
+
+            {gameState === 'gameover' && (
+              <div className="geo-runner__gameover">
+                <h2>Game Over!</h2>
+                <p className="geo-runner__final-score">Final Score: {score}</p>
+                {score === highScore && score > 0 && (
+                  <p className="geo-runner__new-record">🎉 New High Score! 🎉</p>
+                )}
+                <button
+                  onClick={() => {
+                    // Navigate back to games page to select another song
+                    window.history.pushState({}, '', '/games')
+                    window.dispatchEvent(new PopStateEvent('popstate'))
+                  }}
+                  className="geo-runner__retry-btn"
+                >
+                  Play Again
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {audioFile && (
+        <audio
+          ref={audioRef}
+          src={audioFile}
+          crossOrigin="anonymous"
+          loop
+          onError={(e) => {
+            console.error('Audio playback error:', e.target.error)
+            alert(`Audio loading failed. Error: ${e.target.error?.message || 'Unknown error'}. Please try a different song.`)
+            setAudioFile(null)
+            setFileName('')
+          }}
+        />
+      )}
     </div>
   )
 }

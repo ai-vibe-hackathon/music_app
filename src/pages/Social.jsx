@@ -31,6 +31,11 @@ function Social() {
   const [followedArtistsFromDB, setFollowedArtistsFromDB] = useState([])
   const [loadingArtists, setLoadingArtists] = useState(false)
   const [displayedRewards, setDisplayedRewards] = useState({})
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState({ users: [], artists: [] })
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [friendRequests, setFriendRequests] = useState(new Set())
+  const [followingArtists, setFollowingArtists] = useState(new Set())
 
   // Mock friends data with thumbnails (using actual user IDs from database)
   const friends = [
@@ -403,6 +408,83 @@ function Social() {
     }
   }
 
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) {
+      setSearchResults({ users: [], artists: [] })
+      return
+    }
+
+    setSearchLoading(true)
+    try {
+      const token = localStorage.getItem('auth_token')
+      const headers = token ? { Authorization: `Bearer ${token}` } : {}
+
+      const [usersResponse, artistsResponse] = await Promise.all([
+        fetch(`${API_URL}/api/users/search?q=${encodeURIComponent(searchQuery)}`, { headers }),
+        fetch(`${API_URL}/api/artists/search?q=${encodeURIComponent(searchQuery)}`, { headers })
+      ])
+
+      const users = usersResponse.ok ? await usersResponse.json() : []
+      const artists = artistsResponse.ok ? await artistsResponse.json() : []
+
+      setSearchResults({ users, artists })
+    } catch (error) {
+      console.error('Error searching:', error)
+      setSearchResults({ users: [], artists: [] })
+    } finally {
+      setSearchLoading(false)
+    }
+  }
+
+  const handleAddFriend = async (userId) => {
+    try {
+      const token = localStorage.getItem('auth_token')
+      if (!token) {
+        alert('Please log in to add friends')
+        return
+      }
+
+      const response = await fetch(`${API_URL}/api/friends/request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ friendId: userId })
+      })
+
+      if (response.ok) {
+        setFriendRequests(prev => new Set(prev).add(userId))
+      }
+    } catch (error) {
+      console.error('Error adding friend:', error)
+    }
+  }
+
+  const handleFollowArtist = async (artistId) => {
+    try {
+      const token = localStorage.getItem('auth_token')
+      if (!token) {
+        alert('Please log in to follow artists')
+        return
+      }
+
+      const response = await fetch(`${API_URL}/api/artists/${artistId}/follow`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (response.ok) {
+        setFollowingArtists(prev => new Set(prev).add(artistId))
+      }
+    } catch (error) {
+      console.error('Error following artist:', error)
+    }
+  }
+
   return (
     <div className="social-container">
       <div className="social-header">
@@ -429,6 +511,12 @@ function Social() {
           onClick={() => setActiveTab('following')}
         >
           ⭐ Following ({followedArtists.length})
+        </button>
+        <button
+          className={`social-tab-btn ${activeTab === 'search' ? 'active' : ''}`}
+          onClick={() => setActiveTab('search')}
+        >
+          🔍 Search
         </button>
       </div>
 
@@ -669,6 +757,94 @@ function Social() {
               <button className="artist-following-btn">Following</button>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Search Tab */}
+      {activeTab === 'search' && (
+        <div className="search-section">
+          <div className="search-input-container">
+            <input
+              type="text"
+              placeholder="Search for users or artists..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+              className="search-input"
+            />
+            <button onClick={handleSearch} className="search-btn" disabled={searchLoading}>
+              {searchLoading ? '...' : '🔍'}
+            </button>
+          </div>
+
+          {searchLoading ? (
+            <div className="search-loading">
+              <p>Searching...</p>
+            </div>
+          ) : (
+            <>
+              {/* Users Results */}
+              {searchResults.users.length > 0 && (
+                <div className="search-results-section">
+                  <h2 className="search-section-title">Users</h2>
+                  <div className="search-users-grid">
+                    {searchResults.users.map(user => (
+                      <div key={user.id} className="search-user-card">
+                        <div className="search-user-avatar">{user.avatar || '👤'}</div>
+                        <div className="search-user-info">
+                          <div className="search-user-name">{user.username}</div>
+                          <div className="search-user-level">Level {user.level || 1}</div>
+                        </div>
+                        <button
+                          onClick={() => handleAddFriend(user.id)}
+                          className={`search-add-friend-btn ${friendRequests.has(user.id) ? 'requested' : ''}`}
+                          disabled={friendRequests.has(user.id)}
+                        >
+                          {friendRequests.has(user.id) ? 'Request Sent' : '+ Add Friend'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Artists Results */}
+              {searchResults.artists.length > 0 && (
+                <div className="search-results-section">
+                  <h2 className="search-section-title">Artists</h2>
+                  <div className="search-artists-grid">
+                    {searchResults.artists.map(artist => (
+                      <div key={artist.id} className="search-artist-card">
+                        <div className="search-artist-avatar">{artist.avatar || '🎤'}</div>
+                        <div className="search-artist-info">
+                          <div className="search-artist-name-container">
+                            <span className="search-artist-name">{artist.name}</span>
+                            {artist.verified && <span className="verified-badge">✓</span>}
+                          </div>
+                          <div className="search-artist-genre">{artist.genre}</div>
+                          <div className="search-artist-followers">{artist.followers?.toLocaleString() || 0} followers</div>
+                        </div>
+                        <button
+                          onClick={() => handleFollowArtist(artist.id)}
+                          className={`search-follow-btn ${followingArtists.has(artist.id) ? 'following' : ''}`}
+                          disabled={followingArtists.has(artist.id)}
+                        >
+                          {followingArtists.has(artist.id) ? 'Following' : '+ Follow'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* No Results */}
+              {searchQuery && !searchLoading && searchResults.users.length === 0 && searchResults.artists.length === 0 && (
+                <div className="search-no-results">
+                  <p>No users or artists found for "{searchQuery}"</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

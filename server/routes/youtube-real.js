@@ -3,6 +3,8 @@ import { exec } from 'child_process'
 import { promisify } from 'util'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import fs from 'fs/promises'
+import fsSync from 'fs'
 import { query } from '../db.js'
 
 const execAsync = promisify(exec)
@@ -10,9 +12,53 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 // Path to yt-dlp (uses containerized version by default)
-const YT_DLP_PATH = process.env.YT_DLP_PATH || 'yt-dlp'
+const YT_DLP_PATH = process.env.YT_DLP_PATH || 'python3 -m yt_dlp'
+
+// Audio cache directory
+const AUDIO_CACHE_DIR = path.join(__dirname, '..', 'audio_cache')
+
+// Ensure audio cache directory exists
+await fs.mkdir(AUDIO_CACHE_DIR, { recursive: true })
 
 const router = express.Router()
+
+// Helper function to extract video ID from YouTube URL
+function extractVideoId(url) {
+  const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)/)
+  return match ? match[1] : null
+}
+
+// Helper function to download audio and cache it
+async function downloadAndCacheAudio(url, videoId) {
+  const audioPath = path.join(AUDIO_CACHE_DIR, `${videoId}.m4a`)
+
+  // Check if already cached
+  try {
+    await fs.access(audioPath)
+    console.log(`✓ Audio already cached for ${videoId}`)
+    return audioPath
+  } catch {
+    // Not cached, download it
+  }
+
+  console.log(`⬇️  Downloading audio for ${videoId}...`)
+
+  // Download audio to cache directory
+  // Using output template to save with video ID
+  const downloadCmd = `${YT_DLP_PATH} -f "bestaudio[ext=m4a]/bestaudio" -o "${audioPath}" "${url}"`
+
+  try {
+    await execAsync(downloadCmd, {
+      timeout: 120000, // 2 minute timeout
+      maxBuffer: 50 * 1024 * 1024 // 50MB buffer
+    })
+    console.log(`✓ Audio downloaded and cached: ${videoId}`)
+    return audioPath
+  } catch (error) {
+    console.error(`Failed to download audio for ${videoId}:`, error.message)
+    throw error
+  }
+}
 
 /**
  * GET /info
@@ -29,7 +75,9 @@ router.get('/info', async (req, res) => {
     console.log('Fetching video info for:', url)
 
     // Use yt-dlp to get video info
-    const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`)
+    const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`, {
+      maxBuffer: 10 * 1024 * 1024 // 10MB buffer
+    })
     const videoInfo = JSON.parse(stdout)
 
     const response = {
@@ -53,7 +101,7 @@ router.get('/info', async (req, res) => {
 
 /**
  * GET /audio
- * Stream audio from YouTube URL (proxied for CORS compatibility)
+ * Stream audio from cache (downloads if not cached)
  */
 router.get('/audio', async (req, res) => {
   try {
@@ -63,103 +111,61 @@ router.get('/audio', async (req, res) => {
       return res.status(400).json({ error: 'URL parameter is required' })
     }
 
-    console.log('Fetching audio stream for:', url)
-
-    // Use yt-dlp to get the direct audio stream URL
-    const { stdout } = await execAsync(`${YT_DLP_PATH} -f bestaudio -g "${url}"`)
-    const streamUrl = stdout.trim()
-
-    if (!streamUrl) {
-      throw new Error('Failed to extract audio stream URL')
+    const videoId = extractVideoId(url)
+    if (!videoId) {
+      return res.status(400).json({ error: 'Invalid YouTube URL' })
     }
 
-    console.log('✓ Audio stream URL extracted, proxying stream...')
+    console.log('Streaming audio for:', videoId)
 
-    // Fetch the audio stream from YouTube
-    const response = await fetch(streamUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    // Check if audio is cached
+    const audioPath = path.join(AUDIO_CACHE_DIR, `${videoId}.m4a`)
+
+    try {
+      await fs.access(audioPath)
+      console.log(`✓ Serving cached audio: ${videoId}`)
+    } catch {
+      // Not cached, try to download it
+      console.log(`Audio not cached, downloading: ${videoId}`)
+      try {
+        await downloadAndCacheAudio(url, videoId)
+      } catch (downloadError) {
+        console.error('Failed to download audio:', downloadError.message)
+        return res.status(500).json({
+          error: 'Failed to download audio from YouTube',
+          message: downloadError.message
+        })
       }
-    })
-
-    if (!response.ok) {
-      throw new Error(`Failed to fetch stream: ${response.status} ${response.statusText}`)
     }
 
-    // Get content type and length from YouTube's response
-    const contentType = response.headers.get('content-type') || 'audio/webm'
-    const contentLength = response.headers.get('content-length')
+    // Stream the cached audio file
+    const stat = await fs.stat(audioPath)
+    const fileSize = stat.size
 
-    // Set CORS headers for browser compatibility
+    // Set headers
+    res.setHeader('Content-Type', 'audio/mp4')
     res.setHeader('Access-Control-Allow-Origin', '*')
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS')
     res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type')
     res.setHeader('Accept-Ranges', 'bytes')
-    res.setHeader('Content-Type', contentType)
-    if (contentLength) {
-      res.setHeader('Content-Length', contentLength)
-    }
+    res.setHeader('Content-Length', fileSize)
 
-    // Handle range requests for seeking
-    const range = req.headers.range
-    if (range) {
-      // For range requests, we need to make a new request with the range header
-      const rangeResponse = await fetch(streamUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Range': range
-        }
-      })
+    // Stream the file
+    const fileStream = fsSync.createReadStream(audioPath)
+    fileStream.pipe(res)
 
-      res.status(206)
-      res.setHeader('Content-Range', rangeResponse.headers.get('content-range'))
-
-      // Convert ReadableStream to Node.js stream for piping
-      const reader = rangeResponse.body.getReader()
-      const pump = async () => {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          if (!res.write(value)) {
-            await new Promise(resolve => res.once('drain', resolve))
-          }
-        }
-        res.end()
+    fileStream.on('error', (error) => {
+      console.error('Error streaming cached audio:', error)
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Failed to stream cached audio' })
       }
-      pump().catch(err => {
-        console.error('Error pumping range response:', err)
-        if (!res.headersSent) res.status(500).end()
-      })
-    } else {
-      // Stream the entire audio
-      const reader = response.body.getReader()
-      const pump = async () => {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          if (!res.write(value)) {
-            await new Promise(resolve => res.once('drain', resolve))
-          }
-        }
-        res.end()
-      }
-      pump().catch(err => {
-        console.error('Error pumping response:', err)
-        if (!res.headersSent) res.status(500).end()
-      })
-    }
-
-    // Handle client disconnect
-    res.on('close', () => {
-      console.log('Audio stream closed by client')
     })
 
   } catch (error) {
-    console.error('Error streaming audio:', error.message)
-    console.error('Full error:', error)
+    console.error('Error serving audio:', error)
     if (!res.headersSent) {
       res.status(500).json({
-        error: 'Failed to stream audio from YouTube',
+        error: 'Failed to serve audio',
         message: error.message,
       })
     }
@@ -188,6 +194,11 @@ router.get('/generate-notes', async (req, res) => {
 
     console.log('Generating notes for:', url, 'difficulty:', difficulty)
 
+    const videoId = extractVideoId(url)
+    if (!videoId) {
+      return res.status(400).json({ error: 'Invalid YouTube URL' })
+    }
+
     // Check if we have this song in the database
     let songId = null
     let duration = null
@@ -209,6 +220,16 @@ router.get('/generate-notes', async (req, res) => {
 
       if (notesResult.rows.length > 0) {
         console.log(`✓ Using cached notes from database (${notesResult.rows[0].note_count} notes)`)
+
+        // Download audio in background if not cached (don't wait for it)
+        const audioPath = path.join(AUDIO_CACHE_DIR, `${videoId}.m4a`)
+        fs.access(audioPath).catch(() => {
+          console.log(`⚠️  Audio not cached, downloading in background: ${videoId}`)
+          downloadAndCacheAudio(url, videoId).catch(err => {
+            console.error(`Background audio download failed: ${err.message}`)
+          })
+        })
+
         return res.json({
           success: true,
           notes: notesResult.rows[0].notes,
@@ -220,9 +241,20 @@ router.get('/generate-notes', async (req, res) => {
 
     // If we don't have duration yet, fetch video info
     if (!duration) {
-      const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`)
+      const { stdout } = await execAsync(`${YT_DLP_PATH} --dump-json "${url}"`, {
+        maxBuffer: 10 * 1024 * 1024 // 10MB buffer
+      })
       const videoInfo = JSON.parse(stdout)
       duration = parseInt(videoInfo.duration)
+    }
+
+    // Download and cache audio (do this BEFORE generating notes)
+    console.log(`⬇️  Pre-downloading audio for ${videoId}...`)
+    try {
+      await downloadAndCacheAudio(url, videoId)
+    } catch (audioError) {
+      console.warn(`Audio download failed, continuing with note generation: ${audioError.message}`)
+      // Continue even if audio download fails - notes can still be generated
     }
 
     // Generate notes using AI beat detection or fallback to algorithmic generation
@@ -349,7 +381,7 @@ router.get('/generate-notes', async (req, res) => {
   }
 })
 
-console.log('✓ YouTube routes loaded (using yt-dlp)')
-console.log('  Audio will be streamed directly from YouTube')
+console.log('✓ YouTube routes loaded (using yt-dlp with audio caching)')
+console.log(`  Audio cache directory: ${AUDIO_CACHE_DIR}`)
 
 export default router

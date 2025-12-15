@@ -109,16 +109,19 @@
 }
 
 .geo-runner-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  max-width: 900px;
-  margin-bottom: 24px;
-  padding: 0 20px;
+    font-size: 3.5rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 50%, #3B82F6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 32px;
+  filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.5));
+  animation: titlePulse 3s ease-in-out infinite;
+  text-align: center;
 }
 
-.back-to-selection-btn {
+.geo-runner__back-btn {
   padding: 14px 28px;
   border: none;
   border-radius: 12px;
@@ -496,21 +499,38 @@
   }
 }
 
-.georunner-instructions {
+.geo-runner__setup {
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.8) 0%, rgba(17, 24, 39, 0.9) 100%);
+  backdrop-filter: blur(20px);
+  padding: 40px;
+  border-radius: 20px;
+  border: 2px solid rgba(139, 92, 246, 0.3);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  max-width: 500px;
+  width: 100%;
+}
+
+.geo-runner-instructions {
   text-align: center;
   color: rgba(255, 255, 255, 0.8);
   font-size: 1rem;
   font-weight: 500;
   padding: 0 20px;
-}
 
-.georunner-instructions strong {
-  background: linear-gradient(135deg, #00FFFF 0%, #FF00FF 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  font-weight: 800;
-  filter: drop-shadow(0 0 8px rgba(0, 255, 255, 0.4));
+    h3 {
+    color: $white;
+    font-size: 1.2rem;
+    margin-bottom: 16px;
+    font-weight: 700;
+  }
+
+  p {
+    color: rgba(255, 255, 255, 0.8);
+    margin: 8px 0;
+    font-size: 0.95rem;
+  }
 }
 
 .game-over-overlay {
@@ -578,7 +598,76 @@
   }
 }
 
-.countdown-overlay {
+.geo-runner__high-score {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.geo-runner__game-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.geo-runner__hud {
+  display: flex;
+  gap: 32px;
+  padding: 16px 32px;
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.9) 0%, rgba(17, 24, 39, 0.95) 100%);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 2px solid rgba(139, 92, 246, 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.geo-runner__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.geo-runner__stat-label {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.geo-runner__stat-value {
+  color: $white;
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.geo-runner__canvas-wrapper {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 4px rgba(139, 92, 246, 0.3);
+}
+
+.geo-runner__canvas {
+  display: block;
+  background: #0f172a;
+  image-rendering: crisp-edges;
+}
+
+.geo-runner__countdown {
   position: absolute;
   top: 0;
   left: 0;
@@ -592,22 +681,6 @@
   z-index: 100;
   pointer-events: none;
   border-radius: 16px;
-}
-
-.countdown-number {
-  font-size: 9rem;
-  font-weight: 900;
-  background: linear-gradient(135deg, #00FFFF 0%, #FF00FF 50%, #00FF9D 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: drop-shadow(0 0 60px rgba(0, 255, 255, 1)) drop-shadow(0 0 100px rgba(255, 0, 255, 0.8));
-  animation: cyberpunkCountdownPulse 1s cubic-bezier(0.4, 0, 0.2, 1);
-  text-shadow:
-    0 0 30px rgba(0, 255, 255, 0.8),
-    0 0 60px rgba(255, 0, 255, 0.6),
-    0 0 90px rgba(0, 255, 157, 0.4);
-  font-family: 'Orbitron', 'Arial Black', sans-serif;
 }
 
 @keyframes cyberpunkCountdownPulse {

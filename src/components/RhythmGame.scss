@@ -255,17 +255,91 @@
 }
 
 // Game overlay - contains all game elements stacked
-.game-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  pointer-events: none;
+.rhythm-game__game-area {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 24px;
+}
+
+.rhythm-game__hud {
+  display: flex;
+  gap: 32px;
+  padding: 16px 32px;
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.9) 0%, rgba(17, 24, 39, 0.95) 100%);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 2px solid rgba(139, 92, 246, 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.rhythm-game__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.rhythm-game__stat-label {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.rhythm-game__stat-value {
+  color: $white;
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #8B5CF6 0%, #EC4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.rhythm-game__canvas-wrapper {
+  position: relative;
+  border-radius: 20px;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 4px rgba(139, 92, 246, 0.3);
+  margin-bottom: 40px;
+}
+
+.rhythm-game__canvas {
+  display: block;
+  background: #0f172a;
+  image-rendering: crisp-edges;
+}
+
+.rhythm-game__countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 8rem;
+  font-weight: 900;
+  color: $white;
+  text-shadow:
+    0 0 40px rgba(139, 92, 246, 0.8),
+    0 0 80px rgba(236, 72, 153, 0.6);
+  animation: countdownPulse 1s ease-in-out;
+  pointer-events: none;
+}
+
+@keyframes countdownPulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
 }
 
 // Game header (score) - Rock-themed with flames
@@ -1564,5 +1638,220 @@
 
   .selected-song-name-compact {
     font-size: 1rem;
+  }
+}
+
+.rhythm-game__title {
+  text-align: center;
+  font-size: 2.5rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #A8DADC 0%, #B39CD0 50%, #FFC1CC 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 24px 0 16px 0;
+  filter: drop-shadow(0 0 20px rgba(168, 218, 220, 0.6));
+}
+
+.rhythm-game__game-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 80vh;
+  padding: 20px;
+}
+
+.rhythm-game__hud {
+  display: flex;
+  gap: 40px;
+  justify-content: center;
+  margin-bottom: 20px;
+  background: rgba(168, 218, 220, 0.1);
+  backdrop-filter: blur(10px);
+  padding: 16px 32px;
+  border-radius: 16px;
+  border: 1px solid rgba(168, 218, 220, 0.2);
+}
+
+.rhythm-game__stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.rhythm-game__stat-label {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.rhythm-game__stat-value {
+  font-size: 1.8rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #A8DADC 0%, #B39CD0 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 10px rgba(168, 218, 220, 0.5));
+}
+
+.rhythm-game__setup-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.98) 100%);
+  backdrop-filter: blur(30px);
+  border-radius: 24px;
+  padding: 40px;
+  border: 2px solid rgba(168, 218, 220, 0.3);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  min-width: 400px;
+  pointer-events: auto;
+}
+
+.rhythm-game__instructions {
+  margin-bottom: 24px;
+
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #A8DADC;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+
+  p {
+    color: rgba(255, 255, 255, 0.8);
+    margin: 8px 0;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+}
+
+.rhythm-game__high-score {
+  text-align: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #B39CD0;
+  padding: 12px;
+  background: rgba(179, 156, 208, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(179, 156, 208, 0.3);
+}
+
+.rhythm-game__countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 8rem;
+  font-weight: 900;
+  background: linear-gradient(135deg, #A8DADC 0%, #B39CD0 50%, #FFC1CC 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 0 50px rgba(168, 218, 220, 1));
+  z-index: 30;
+  animation: countdownPulse 1s ease-out;
+  pointer-events: none;
+}
+
+.rhythm-game__gameover {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  background: linear-gradient(135deg, rgba(31, 41, 55, 0.95) 0%, rgba(17, 24, 39, 0.98) 100%);
+  backdrop-filter: blur(30px);
+  border-radius: 32px;
+  padding: 48px 64px;
+  border: 3px solid rgba(168, 218, 220, 0.4);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  text-align: center;
+  min-width: 400px;
+  pointer-events: auto;
+
+  h2 {
+    font-size: 3.5rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #FFC1CC 0%, #B39CD0 50%, #A8DADC 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 24px;
+    filter: drop-shadow(0 0 30px rgba(255, 193, 204, 0.7));
+  }
+}
+
+.rhythm-game__final-score,
+.rhythm-game__final-combo,
+.rhythm-game__final-health {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: white;
+  margin: 12px 0;
+  background: rgba(168, 218, 220, 0.1);
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: 1px solid rgba(168, 218, 220, 0.2);
+}
+
+.rhythm-game__new-record {
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 20px 0;
+  animation: recordPulse 1.5s ease-in-out infinite;
+}
+
+@keyframes recordPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.7));
+  }
+  50% {
+    transform: scale(1.05);
+    filter: drop-shadow(0 0 25px rgba(255, 215, 0, 1));
+  }
+}
+
+.rhythm-game__retry-btn {
+  margin-top: 32px;
+  padding: 16px 48px;
+  background: linear-gradient(135deg, #A8DADC 0%, #B39CD0 100%);
+  color: #0a0a0f;
+  font-size: 1.2rem;
+  font-weight: 800;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow:
+    0 8px 24px rgba(168, 218, 220, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+
+  &:hover {
+    transform: translateY(-3px) scale(1.05);
+    box-shadow:
+      0 12px 32px rgba(168, 218, 220, 0.7),
+      inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+
+  &:active {
+    transform: translateY(-1px) scale(1.02);
   }
 }

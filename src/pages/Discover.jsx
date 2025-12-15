@@ -85,10 +85,8 @@ function Discover() {
 
   // Filter playlists based on search query
   const filteredPlaylists = playlists.filter(playlist =>
-    playlist.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     playlist.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    playlist.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    playlist.genre?.toLowerCase().includes(searchQuery.toLowerCase())
+    playlist.description?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
   // Organize playlists into sections
@@ -209,12 +207,12 @@ function Discover() {
                     onClick={() => handlePlaylistClick(playlist)}
                   >
                     <div className="discover-playlist-cover">
-                      <span className="discover-playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</span>
+                      <span className="discover-playlist-icon">{playlist.icon || '🎵'}</span>
                     </div>
                     <div className="discover-playlist-info">
-                      <h3 className="discover-playlist-title">{playlist.title || playlist.name}</h3>
+                      <h3 className="discover-playlist-title">{playlist.name}</h3>
                       <p className="discover-playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="discover-playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="discover-playlist-meta">
@@ -251,12 +249,12 @@ function Discover() {
                       {isFavorite(playlist.id) ? '❤️' : '🤍'}
                     </button>
                     <div className="discover-playlist-cover">
-                      <span className="discover-playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</span>
+                      <span className="discover-playlist-icon">{playlist.icon || '🎵'}</span>
                     </div>
                     <div className="discover-playlist-info">
-                      <h3 className="discover-playlist-title">{playlist.title || playlist.name}</h3>
+                      <h3 className="discover-playlist-title">{playlist.name}</h3>
                       <p className="discover-playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="discover-playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="discover-playlist-meta">
@@ -293,12 +291,12 @@ function Discover() {
                       {isFavorite(playlist.id) ? '❤️' : '🤍'}
                     </button>
                     <div className="discover-playlist-cover">
-                      <span className="discover-playlist-icon">{playlist.cover_emoji || playlist.icon || '🎵'}</span>
+                      <span className="discover-playlist-icon">{playlist.icon || '🎵'}</span>
                     </div>
                     <div className="discover-playlist-info">
-                      <h3 className="discover-playlist-title">{playlist.title || playlist.name}</h3>
+                      <h3 className="discover-playlist-title">{playlist.name}</h3>
                       <p className="discover-playlist-description">{playlist.description}</p>
-                      {playlist.genre && (
+                      {false && (
                         <span className="discover-playlist-genre">{playlist.genre}</span>
                       )}
                       <div className="discover-playlist-meta">

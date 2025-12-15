@@ -36,7 +36,13 @@ function Mashup() {
 
   const fetchMashups = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/mashup`)
+      const token = localStorage.getItem('auth_token')
+      const headers = {}
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
+      const response = await fetch(`${API_URL}/api/mashup`, { headers })
       if (!response.ok) throw new Error('Failed to fetch mashups')
       const data = await response.json()
       setMashups(data)
@@ -144,14 +150,142 @@ function Mashup() {
   }
 
   const handlePlayMashup = async (mashup) => {
-    // For now, we'll just log the mashup
-    // In a real implementation, you would:
-    // 1. Check if the mashup has an audio file
-    // 2. Play it using an audio player component
-    console.log('Playing mashup:', mashup)
+    try {
+      // Fetch the mashup audio URLs
+      const response = await fetch(`${API_URL}/api/mashup/${mashup.id}/audio`)
+      if (!response.ok) {
+        throw new Error('Failed to fetch mashup audio')
+      }
 
-    // Placeholder: Alert user about the mashup
-    alert(`Playing: ${mashup.name}\n\nSongs:\n- ${mashup.song1_name} by ${mashup.artist1_name}\n- ${mashup.song2_name} by ${mashup.artist2_name}\n\nCompatibility: ${mashup.compatibility_score}%`)
+      const audioData = await response.json()
+
+      // Create a simple mashup player modal/overlay
+      const mashupPlayer = document.createElement('div')
+      mashupPlayer.className = 'mashup-player-overlay'
+      mashupPlayer.innerHTML = `
+        <div class="mashup-player-modal">
+          <div class="mashup-player-header">
+            <h2>🎧 ${mashup.name}</h2>
+            <button class="mashup-player-close">✕</button>
+          </div>
+          <div class="mashup-player-info">
+            <p>${mashup.song1_name} × ${mashup.song2_name}</p>
+            <p class="mashup-compatibility">${mashup.compatibility_score}% Compatible</p>
+          </div>
+          <div class="mashup-player-controls">
+            <button class="mashup-player-play">▶️ Play Mashup</button>
+            <button class="mashup-player-stop" style="display:none;">⏹ Stop</button>
+          </div>
+          <div class="mashup-player-tracks">
+            <div class="track-control">
+              <label>Track 1 Volume</label>
+              <input type="range" class="track1-volume" min="0" max="100" value="50">
+              <span class="volume-label">50%</span>
+            </div>
+            <div class="track-control">
+              <label>Track 2 Volume</label>
+              <input type="range" class="track2-volume" min="0" max="100" value="50">
+              <span class="volume-label">50%</span>
+            </div>
+          </div>
+        </div>
+      `
+
+      document.body.appendChild(mashupPlayer)
+
+      // Create audio elements
+      const audio1 = new Audio(`${API_URL}/audio?url=${encodeURIComponent(audioData.song1_url)}`)
+      const audio2 = new Audio(`${API_URL}/audio?url=${encodeURIComponent(audioData.song2_url)}`)
+
+      audio1.volume = 0.5
+      audio2.volume = 0.5
+
+      // Get controls
+      const playBtn = mashupPlayer.querySelector('.mashup-player-play')
+      const stopBtn = mashupPlayer.querySelector('.mashup-player-stop')
+      const closeBtn = mashupPlayer.querySelector('.mashup-player-close')
+      const track1Volume = mashupPlayer.querySelector('.track1-volume')
+      const track2Volume = mashupPlayer.querySelector('.track2-volume')
+
+      // Volume controls
+      track1Volume.addEventListener('input', (e) => {
+        audio1.volume = e.target.value / 100
+        e.target.nextElementSibling.textContent = `${e.target.value}%`
+      })
+
+      track2Volume.addEventListener('input', (e) => {
+        audio2.volume = e.target.value / 100
+        e.target.nextElementSibling.textContent = `${e.target.value}%`
+      })
+
+      // Play button
+      playBtn.addEventListener('click', async () => {
+        try {
+          await Promise.all([audio1.play(), audio2.play()])
+          playBtn.style.display = 'none'
+          stopBtn.style.display = 'block'
+        } catch (err) {
+          console.error('Error playing mashup:', err)
+          alert('Error playing mashup. Please try again.')
+        }
+      })
+
+      // Stop button
+      stopBtn.addEventListener('click', () => {
+        audio1.pause()
+        audio2.pause()
+        audio1.currentTime = 0
+        audio2.currentTime = 0
+        playBtn.style.display = 'block'
+        stopBtn.style.display = 'none'
+      })
+
+      // Close button
+      const cleanup = () => {
+        audio1.pause()
+        audio2.pause()
+        mashupPlayer.remove()
+      }
+
+      closeBtn.addEventListener('click', cleanup)
+      mashupPlayer.addEventListener('click', (e) => {
+        if (e.target === mashupPlayer) {
+          cleanup()
+        }
+      })
+
+    } catch (error) {
+      console.error('Error playing mashup:', error)
+      alert('Error playing mashup. Please try again.')
+    }
+  }
+
+  const handleDeleteMashup = async (mashupId) => {
+    if (!confirm('Are you sure you want to delete this mashup? This action cannot be undone.')) {
+      return
+    }
+
+    try {
+      const token = localStorage.getItem('auth_token')
+      const response = await fetch(`${API_URL}/api/mashup/${mashupId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData.error || 'Failed to delete mashup')
+      }
+
+      // Refresh mashups list
+      await fetchMashups()
+      alert('Mashup deleted successfully!')
+    } catch (error) {
+      console.error('Error deleting mashup:', error)
+      alert(`Error: ${error.message}`)
+    }
   }
 
   const getCompatibilityScore = (song) => {
@@ -348,6 +482,15 @@ function Mashup() {
                   >
                     ▶️ Listen
                   </button>
+                  {mashup.is_mine && (
+                    <button
+                      onClick={() => handleDeleteMashup(mashup.id)}
+                      className="delete-mashup-button"
+                      title="Delete this mashup"
+                    >
+                      🗑️ Delete
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

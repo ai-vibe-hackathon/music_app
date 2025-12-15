@@ -336,11 +336,11 @@ function Playlist({ playlistId }) {
             </div>
           ) : (
             <>
-              <div className="playlist-cover-large">{playlist.cover_emoji || playlist.icon || '🎵'}</div>
+              <div className="playlist-cover-large">{playlist.icon || '🎵'}</div>
               <div className="playlist-info-large">
-                <h1 className="playlist-title-large">{playlist.title || playlist.name}</h1>
+                <h1 className="playlist-title-large">{playlist.name}</h1>
                 <p className="playlist-description-large">{playlist.description}</p>
-                {playlist.genre && <span className="playlist-genre-badge">{playlist.genre}</span>}
+                {false && <span className="playlist-genre-badge">{playlist.genre}</span>}
                 <span className="playlist-song-count">{songs.length} songs</span>
                 <button onClick={handleEditClick} className="playlist-edit-btn">
                   ✏️ Edit Playlist
