@@ -5,6 +5,7 @@ import './RhythmGame.scss'
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
 function RhythmGame() {
+  const [gameState, setGameState] = useState('setup') // setup, countdown, playing, gameover
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
   const [score, setScore] = useState(0)
@@ -14,7 +15,6 @@ function RhythmGame() {
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [isLoadingYoutube, setIsLoadingYoutube] = useState(false)
   const [loadingProgress, setLoadingProgress] = useState('')
-  const [showSongSelection, setShowSongSelection] = useState(true)
   const [combo, setCombo] = useState(0)
   const [multiplier, setMultiplier] = useState(1)
   const [hitEffects, setHitEffects] = useState([])
@@ -310,6 +310,7 @@ function RhythmGame() {
   }
 
   const startCountdown = () => {
+    setGameState('countdown')
     setCountdown(3)
   }
 
@@ -318,6 +319,7 @@ function RhythmGame() {
     if (countdown === null) return
 
     if (countdown === 0) {
+      setGameState('playing')
       // Start playing
       if (audioRef.current && audioFile) {
         console.log('Countdown finished, attempting to play audio...')
@@ -917,6 +919,7 @@ function RhythmGame() {
               // Check for game over
               if (healthRef.current <= 0) {
                 setGameOver(true)
+                setGameState('gameover')
                 if (audioRef.current) {
                   audioRef.current.pause()
                   setIsPlaying(false)
@@ -1207,52 +1210,37 @@ function RhythmGame() {
 
   return (
     <div className="rhythm-game-container">
-      {showSongSelection ? (
-        <div className="full-page-song-selection">
-          <h1 className="game-title">Rhythm Game</h1>
-          <SongSelection
-            onSongSelect={(song) => {
-              setYoutubeUrl(song.youtubeUrl)
-              handleYoutubeLoad(song.youtubeUrl, `${song.title} - ${song.artist}`)
-            }}
-            isLoading={isLoadingYoutube}
-            loadingProgress={loadingProgress}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="game-top-bar">
-            <button
-              onClick={() => {
-                // Stop audio
-                if (audioRef.current) {
-                  audioRef.current.pause()
-                  audioRef.current.currentTime = 0
-                  setIsPlaying(false)
-                }
-                // Reset game state
-                setScore(0)
-                setCombo(0)
-                setMultiplier(1)
-                setHealth(100)
-                setGameOver(false)
-                setCountdown(null)
-                setConsecutiveHits(0)
-                healthRef.current = 100
-                comboRef.current = 0
-                consecutiveHitsRef.current = 0
-                notesRef.current = []
-                hitEffectsRef.current = []
-                // Go back to song selection
-                setShowSongSelection(true)
-                setAudioFile(null)
-                setFileName('')
-              }}
-              className="back-to-selection-btn"
-            >
-              ← Back to Song Selection
-            </button>
-            <div className="selected-song-info-compact">
+      <div className="game-top-bar">
+        <button
+          onClick={() => {
+            // Stop audio
+            if (audioRef.current) {
+              audioRef.current.pause()
+              audioRef.current.currentTime = 0
+              setIsPlaying(false)
+            }
+            // Reset game state
+            setScore(0)
+            setCombo(0)
+            setMultiplier(1)
+            setHealth(100)
+            setGameOver(false)
+            setCountdown(null)
+            setConsecutiveHits(0)
+            healthRef.current = 100
+            comboRef.current = 0
+            consecutiveHitsRef.current = 0
+            notesRef.current = []
+            hitEffectsRef.current = []
+            // Navigate back to games page
+            window.history.pushState({}, '', '/games')
+            window.dispatchEvent(new PopStateEvent('popstate'))
+          }}
+          className="back-to-selection-btn"
+        >
+          ← Back to Games
+        </button>
+        <div className="selected-song-info-compact">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 18V5l12-2v13"></path>
                 <circle cx="6" cy="18" r="3"></circle>
@@ -1371,8 +1359,6 @@ function RhythmGame() {
             </div>
           </div>
         </div>
-        </>
-      )}
     </div>
   )
 }

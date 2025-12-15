@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
 import './GeoRunner.scss'
-import SongSelection from './SongSelection'
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002'
 
@@ -11,7 +10,6 @@ function GeoRunner() {
   const [gameOver, setGameOver] = useState(false)
   const [audioFile, setAudioFile] = useState(null)
   const [fileName, setFileName] = useState('')
-  const [showSongSelection, setShowSongSelection] = useState(true)
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [isLoadingYoutube, setIsLoadingYoutube] = useState(false)
   const [loadingProgress, setLoadingProgress] = useState('')
@@ -109,7 +107,6 @@ function GeoRunner() {
       const url = URL.createObjectURL(file)
       setAudioFile(url)
       setFileName(file.name)
-      setShowSongSelection(false)
     }
   }
 
@@ -121,7 +118,6 @@ function GeoRunner() {
 
     setAudioFile(track.url)
     setFileName(`${track.title} - ${track.artist}`)
-    setShowSongSelection(false)
   }
 
   const handleYoutubeLoad = async (urlOverride = null, nameOverride = null) => {
@@ -190,7 +186,6 @@ function GeoRunner() {
       setAudioFile(audioUrl)
       setFileName(nameOverride || `${info.title} - ${info.author}`)
       setYoutubeUrl('')
-      setShowSongSelection(false)
       setLoadingProgress('')
       setIsLoadingYoutube(false)
 
@@ -348,8 +343,6 @@ function GeoRunner() {
   }, [audioFile])
 
   useEffect(() => {
-    if (showSongSelection) return
-
     const canvas = canvasRef.current
     if (!canvas) return
 
@@ -738,55 +731,41 @@ function GeoRunner() {
         cancelAnimationFrame(animationRef.current)
       }
     }
-  }, [gameStarted, gameOver, highScore, showSongSelection])
+  }, [gameStarted, gameOver, highScore])
 
   return (
     <div className="geo-runner-container">
-      {showSongSelection ? (
-        <div className="full-page-song-selection">
-          <h1 className="game-title">Rhythm Runner</h1>
-          <SongSelection
-            onSongSelect={(song) => {
-              setYoutubeUrl(song.youtubeUrl)
-              handleYoutubeLoad(song.youtubeUrl, `${song.title} - ${song.artist}`)
-            }}
-            isLoading={isLoadingYoutube}
-            loadingProgress={loadingProgress}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="geo-runner-header">
-            <h1 className="geo-runner-title">Rhythm Runner</h1>
-            <button
-              onClick={() => {
-                if (audioRef.current) {
-                  audioRef.current.pause()
-                  audioRef.current.currentTime = 0
-                  setIsPlaying(false)
-                }
-                setGameStarted(false)
-                setGameOver(false)
-                setScore(0)
-                setCountdown(null)
-                spawnedBeatsRef.current.clear()
-                gameStateRef.current.player.y = GROUND_Y
-                gameStateRef.current.player.velocityY = 0
-                gameStateRef.current.player.isJumping = false
-                gameStateRef.current.obstacles = []
-                gameStateRef.current.score = 0
-                gameStateRef.current.gameSpeed = 6
-                setShowSongSelection(true)
-                setAudioFile(null)
-                setFileName('')
-              }}
-              className="back-to-selection-btn"
-            >
-              ← Back to Song Selection
-            </button>
-          </div>
+      <div className="geo-runner-header">
+        <h1 className="geo-runner-title">Rhythm Runner</h1>
+        <button
+          onClick={() => {
+            if (audioRef.current) {
+              audioRef.current.pause()
+              audioRef.current.currentTime = 0
+              setIsPlaying(false)
+            }
+            setGameStarted(false)
+            setGameOver(false)
+            setScore(0)
+            setCountdown(null)
+            spawnedBeatsRef.current.clear()
+            gameStateRef.current.player.y = GROUND_Y
+            gameStateRef.current.player.velocityY = 0
+            gameStateRef.current.player.isJumping = false
+            gameStateRef.current.obstacles = []
+            gameStateRef.current.score = 0
+            gameStateRef.current.gameSpeed = 6
+            // Navigate back to games page
+            window.history.pushState({}, '', '/games')
+            window.dispatchEvent(new PopStateEvent('popstate'))
+          }}
+          className="back-to-selection-btn"
+        >
+          ← Back to Games
+        </button>
+      </div>
 
-          <div className="selected-song">
+      <div className="selected-song">
             <div className="song-info">
               <span className="now-playing">Now Playing:</span>
               <span className="song-name">{fileName}</span>
@@ -840,14 +819,11 @@ function GeoRunner() {
               onError={(e) => {
                 console.error('Audio playback error:', e.target.error)
                 alert(`Audio loading failed. Error: ${e.target.error?.message || 'Unknown error'}. Please try a different song.`)
-                setShowSongSelection(true)
                 setAudioFile(null)
                 setFileName('')
               }}
             />
           )}
-        </>
-      )}
     </div>
   )
 }

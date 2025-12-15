@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import SongSelection from './SongSelection'
 import './JumpGame.scss'
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
@@ -22,7 +21,6 @@ function JumpGame({ onBack }) {
   const [audioFile, setAudioFile] = useState(null)
   const [isLoadingSong, setIsLoadingSong] = useState(false)
   const [loadingProgress, setLoadingProgress] = useState('')
-  const [showSongSelection, setShowSongSelection] = useState(true)
 
   // Game state ref for access in event listeners
   const gameStateRef = useRef({
@@ -209,8 +207,9 @@ function JumpGame({ onBack }) {
       const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(song.youtubeUrl)}`
       setAudioFile(audioUrl)
 
-      setShowSongSelection(false)
       setLoadingProgress('')
+
+      // Start countdown immediately
       startCountdown()
     } catch (error) {
       console.error('Error fetching song:', error)
@@ -451,15 +450,7 @@ function JumpGame({ onBack }) {
 
       <h1 className="jump-game__title">Rhythm Circle</h1>
 
-      {showSongSelection && (
-        <SongSelection
-          onSongSelect={handleSongSelect}
-          isLoading={isLoadingSong}
-          loadingProgress={loadingProgress}
-        />
-      )}
-
-      {!showSongSelection && gameState === 'setup' && (
+      {gameState === 'setup' && (
         <div className="jump-game__setup">
           <div className="jump-game__instructions">
             <h3>How to Play:</h3>
