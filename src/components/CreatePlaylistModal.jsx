@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
+import { useAuth } from '../contexts/AuthContext'
 import './CreatePlaylistModal.scss'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3002'
 
 function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
+  const { user } = useAuth()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [genre, setGenre] = useState('')
@@ -57,11 +59,18 @@ function CreatePlaylistModal({ isOpen, onClose, onPlaylistCreated }) {
       setLoading(true)
       setError(null)
 
+      const token = localStorage.getItem('auth_token')
+      const headers = {
+        'Content-Type': 'application/json',
+      }
+
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`
+      }
+
       const response = await fetch(`${API_URL}/api/playlists`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim(),

@@ -48,7 +48,16 @@ function Discover() {
     const fetchPlaylists = async () => {
       try {
         setLoading(true)
-        const response = await fetch(`${API_URL}/api/playlists`)
+        const token = localStorage.getItem('auth_token')
+        const headers = {}
+
+        if (token) {
+          headers['Authorization'] = `Bearer ${token}`
+        }
+
+        const response = await fetch(`${API_URL}/api/playlists`, {
+          headers
+        })
         if (!response.ok) {
           throw new Error('Failed to fetch playlists')
         }
