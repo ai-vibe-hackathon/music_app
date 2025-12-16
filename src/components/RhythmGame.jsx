@@ -1343,72 +1343,83 @@ function RhythmGame() {
     <div className="rhythm-game-container">
       <h1 className="rhythm-game__title">Rhythm Game</h1>
 
-      <div className="rhythm-game__game-area">
-        <div className="rhythm-game__hud">
-          <div className="rhythm-game__stat">
-            <span className="rhythm-game__stat-label">Score:</span>
-            <span className="rhythm-game__stat-value">{score}</span>
-          </div>
-          <div className="rhythm-game__stat">
-            <span className="rhythm-game__stat-label">Combo:</span>
-            <span className="rhythm-game__stat-value">{combo}x (×{multiplier.toFixed(1)})</span>
-          </div>
-          <div className="rhythm-game__stat">
-            <span className="rhythm-game__stat-label">Health:</span>
-            <span className="rhythm-game__stat-value">{health}%</span>
-          </div>
+      {isLoadingYoutube ? (
+        <div className="rhythm-game__loading-state">
+          <div className="rhythm-game__loading-spinner"></div>
+          <p className="rhythm-game__loading-text">{loadingProgress || 'Loading song...'}</p>
         </div>
+      ) : !songLoadedRef.current && !audioFile ? (
+        <div className="rhythm-game__empty-state">
+          <p className="rhythm-game__empty-text">Select a song from the Playlists to start playing!</p>
+        </div>
+      ) : (
+        <div className="rhythm-game__game-area">
+          <div className="rhythm-game__hud">
+            <div className="rhythm-game__stat">
+              <span className="rhythm-game__stat-label">Score:</span>
+              <span className="rhythm-game__stat-value">{score}</span>
+            </div>
+            <div className="rhythm-game__stat">
+              <span className="rhythm-game__stat-label">Combo:</span>
+              <span className="rhythm-game__stat-value">{combo}x (×{multiplier.toFixed(1)})</span>
+            </div>
+            <div className="rhythm-game__stat">
+              <span className="rhythm-game__stat-label">Health:</span>
+              <span className="rhythm-game__stat-value">{health}%</span>
+            </div>
+          </div>
 
-        <div className="rhythm-game__canvas-wrapper">
-          <canvas
-            ref={canvasRef}
-            width={GAME_WIDTH}
-            height={GAME_HEIGHT}
-            className="equalizer-canvas-backdrop"
-          />
-
+          <div className="rhythm-game__canvas-wrapper">
             <canvas
-              ref={gameCanvasRef}
+              ref={canvasRef}
               width={GAME_WIDTH}
               height={GAME_HEIGHT}
-              className="rhythm-game__canvas"
+              className="equalizer-canvas-backdrop"
             />
 
-            {hitTexts.map(hitText => (
-              <div
-                key={hitText.id}
-                className="hit-text-overlay"
-                style={{
-                  left: `${(hitText.lane * LANE_WIDTH + LANE_WIDTH / 2) / GAME_WIDTH * 100}%`,
-                  opacity: hitText.opacity
-                }}
-              >
-                HIT!
+              <canvas
+                ref={gameCanvasRef}
+                width={GAME_WIDTH}
+                height={GAME_HEIGHT}
+                className="rhythm-game__canvas"
+              />
+
+              {hitTexts.map(hitText => (
+                <div
+                  key={hitText.id}
+                  className="hit-text-overlay"
+                  style={{
+                    left: `${(hitText.lane * LANE_WIDTH + LANE_WIDTH / 2) / GAME_WIDTH * 100}%`,
+                    opacity: hitText.opacity
+                  }}
+                >
+                  HIT!
+                </div>
+              ))}
+
+            {countdown !== null && (
+              <div className="rhythm-game__countdown">
+                {countdown === 0 ? 'GO!' : countdown}
               </div>
-            ))}
+            )}
 
-          {countdown !== null && (
-            <div className="rhythm-game__countdown">
-              {countdown === 0 ? 'GO!' : countdown}
-            </div>
-          )}
-
-          {gameState === 'gameover' && (
-            <div className="rhythm-game__gameover">
-              <h2>Game Over!</h2>
-              <p className="rhythm-game__final-score">Final Score: {score}</p>
-              <p className="rhythm-game__final-combo">Max Combo: {combo}x</p>
-              <p className="rhythm-game__final-health">Final Health: {health}%</p>
-              {score === highScore && score > 0 && (
-                <p className="rhythm-game__new-record">🎉 New High Score! 🎉</p>
-              )}
-              <button onClick={handleStop} className="rhythm-game__retry-btn">
-                Play Again
-              </button>
-            </div>
-          )}
+            {gameState === 'gameover' && (
+              <div className="rhythm-game__gameover">
+                <h2>Game Over!</h2>
+                <p className="rhythm-game__final-score">Final Score: {score}</p>
+                <p className="rhythm-game__final-combo">Max Combo: {combo}x</p>
+                <p className="rhythm-game__final-health">Final Health: {health}%</p>
+                {score === highScore && score > 0 && (
+                  <p className="rhythm-game__new-record">🎉 New High Score! 🎉</p>
+                )}
+                <button onClick={handleStop} className="rhythm-game__retry-btn">
+                  Play Again
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {audioFile && (
         <audio

@@ -45,7 +45,7 @@ async function downloadAndCacheAudio(url, videoId) {
 
   // Download audio to cache directory
   // Using output template to save with video ID
-  const downloadCmd = `${YT_DLP_PATH} --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" -f "bestaudio[ext=m4a]/bestaudio" -o "${audioPath}" "${url}"`
+  const downloadCmd = `${YT_DLP_PATH} --no-warnings --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" --extractor-args "youtube:player_client=android" -f "bestaudio[ext=m4a]/bestaudio" -o "${audioPath}" "${url}"`
 
   try {
     await execAsync(downloadCmd, {
@@ -75,7 +75,7 @@ router.get('/info', async (req, res) => {
     console.log('Fetching video info for:', url)
 
     // Use yt-dlp to get video info
-    const { stdout } = await execAsync(`${YT_DLP_PATH} --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" --dump-json "${url}"`, {
+    const { stdout } = await execAsync(`${YT_DLP_PATH} --no-warnings --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" --extractor-args "youtube:player_client=android" --dump-json "${url}"`, {
       maxBuffer: 10 * 1024 * 1024 // 10MB buffer
     })
     const videoInfo = JSON.parse(stdout)
@@ -241,7 +241,7 @@ router.get('/generate-notes', async (req, res) => {
 
     // If we don't have duration yet, fetch video info
     if (!duration) {
-      const { stdout } = await execAsync(`${YT_DLP_PATH} --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" --dump-json "${url}"`, {
+      const { stdout } = await execAsync(`${YT_DLP_PATH} --no-warnings --ignore-config --no-check-certificate --user-agent "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" --extractor-args "youtube:player_client=android" --dump-json "${url}"`, {
         maxBuffer: 10 * 1024 * 1024 // 10MB buffer
       })
       const videoInfo = JSON.parse(stdout)
