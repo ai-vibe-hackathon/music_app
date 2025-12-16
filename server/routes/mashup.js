@@ -168,6 +168,18 @@ router.post('/create', async (req, res) => {
 
     const userId = req.user?.id
 
+    // Log the request for debugging
+    console.log('Creating mashup:', { name, song1_id, song2_id, vocal_source, instrumental_source, userId })
+
+    // Validate required fields
+    if (!name || !song1_id || !song2_id) {
+      return res.status(400).json({ error: 'Missing required fields: name, song1_id, song2_id' })
+    }
+
+    if (!vocal_source || !instrumental_source) {
+      return res.status(400).json({ error: 'Must specify vocal_source and instrumental_source' })
+    }
+
     // Validate songs exist
     const songsCheck = await query(
       `SELECT id, name, bpm, musical_key FROM songs WHERE id IN ($1, $2)`,
@@ -178,8 +190,8 @@ router.post('/create', async (req, res) => {
       return res.status(404).json({ error: 'One or both songs not found' })
     }
 
-    const song1 = songsCheck.rows.find(s => s.id === song1_id)
-    const song2 = songsCheck.rows.find(s => s.id === song2_id)
+    const song1 = songsCheck.rows.find(s => s.id === Number(song1_id))
+    const song2 = songsCheck.rows.find(s => s.id === Number(song2_id))
 
     // Calculate compatibility score based on BPM and key
     let compatibility_score = 100
@@ -212,11 +224,12 @@ router.post('/create', async (req, res) => {
       [mashup.id]
     )
 
+    console.log('Mashup created successfully:', updatedMashup.rows[0])
     res.status(201).json(updatedMashup.rows[0])
 
   } catch (error) {
     console.error('Error creating mashup:', error)
-    res.status(500).json({ error: 'Failed to create mashup' })
+    res.status(500).json({ error: 'Failed to create mashup', message: error.message })
   }
 })
 

@@ -34,6 +34,7 @@ function GeoRunner() {
     lastBeatTime: 0
   })
   const spawnedBeatsRef = useRef(new Set())
+  const hasLoadedFromLocalStorageRef = useRef(false)
   const gameStateRef = useRef({
     player: {
       x: 100,
@@ -59,29 +60,106 @@ function GeoRunner() {
 
   // Check for pre-selected song from localStorage on mount
   useEffect(() => {
-    let timeoutId
+    console.log('🎮 GeoRunner component mounted, checking localStorage...')
+    console.log('🔒 hasLoadedFromLocalStorageRef.current:', hasLoadedFromLocalStorageRef.current)
+
+    // Only load once, even if component remounts (React Strict Mode)
+    if (hasLoadedFromLocalStorageRef.current) {
+      console.log('⏭️ Already loaded from localStorage, skipping')
+      return
+    }
+
     const selectedSong = localStorage.getItem('selectedSong')
+    console.log('📦 localStorage.selectedSong:', selectedSong)
+
     if (selectedSong) {
       try {
         const song = JSON.parse(selectedSong)
-        // Clear the selected song from localStorage after reading
+        console.log('🎵 Parsed song data:', song)
+
+        // Mark as loaded IMMEDIATELY to prevent duplicate loads
+        hasLoadedFromLocalStorageRef.current = true
+
+        // Clear localStorage after marking as loaded
         localStorage.removeItem('selectedSong')
 
-        // Auto-load the song with a slight delay
+        // Auto-load the song - store in state for handleYoutubeLoad to process
         if (song.youtube_url) {
+          console.log('🎬 Setting YouTube URL for auto-load:', song.youtube_url)
           setYoutubeUrl(song.youtube_url)
-          timeoutId = setTimeout(() => {
-            handleYoutubeLoad(song.youtube_url, `${song.name} - ${song.artist_name}`)
-          }, 100)
+          setFileName(`${song.name} - ${song.artist_name}`)
+
+          // Trigger load by setting a flag that will be processed after handleYoutubeLoad is defined
+          setTimeout(() => {
+            console.log('⚡ Triggering auto-load via setTimeout')
+            const loadButton = document.querySelector('.youtube-load-button')
+            if (loadButton) {
+              loadButton.click()
+            } else {
+              // Fallback: manually trigger the load
+              const url = song.youtube_url
+              const name = `${song.name} - ${song.artist_name}`
+              console.log('⚡ Manually calling fetch for:', url)
+
+              // Inline version of handleYoutubeLoad for auto-load
+              ;(async () => {
+                setIsLoadingYoutube(true)
+                setLoadingProgress('Fetching video info...')
+
+                try {
+                  const BACKEND_URL = 'http://localhost:3002'
+                  const infoResponse = await fetch(`${BACKEND_URL}/info?url=${encodeURIComponent(url)}`)
+                  if (!infoResponse.ok) {
+                    throw new Error('Failed to fetch video info')
+                  }
+
+                  const info = await infoResponse.json()
+                  setLoadingProgress(`Analyzing: ${info.title}...`)
+
+                  const notesResponse = await fetch(`${BACKEND_URL}/generate-notes?url=${encodeURIComponent(url)}&difficulty=medium`)
+                  let generatedBeats = []
+                  if (notesResponse.ok) {
+                    const notesData = await notesResponse.json()
+                    if (notesData.success) {
+                      const timestamps = [...new Set(notesData.notes.map(n => n.timestamp))].sort((a, b) => a - b)
+                      generatedBeats = timestamps
+                      setLoadingProgress(`Loading audio: ${info.title}...`)
+                    }
+                  }
+
+                  const audioUrl = `${BACKEND_URL}/audio?url=${encodeURIComponent(url)}`
+                  setAudioFile(audioUrl)
+                  setFileName(name)
+                  setYoutubeUrl('')
+                  setLoadingProgress('')
+                  setIsLoadingYoutube(false)
+
+                  if (generatedBeats.length > 0) {
+                    window.aiGeneratedBeats = generatedBeats
+                  } else {
+                    window.aiGeneratedBeats = null
+                  }
+
+                  setGameState('countdown')
+                  setCountdown(3)
+                } catch (error) {
+                  console.error('Auto-load failed:', error)
+                  setLoadingProgress('')
+                  setIsLoadingYoutube(false)
+                }
+              })()
+            }
+          }, 500)
+        } else {
+          console.warn('⚠️ No youtube_url in song data')
         }
       } catch (error) {
-        console.error('Failed to load selected song:', error)
+        console.error('❌ Failed to load selected song:', error)
       }
+    } else {
+      console.log('ℹ️ No selectedSong in localStorage')
     }
-
-    return () => {
-      if (timeoutId) clearTimeout(timeoutId)
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Cleanup: abort any pending requests on unmount
@@ -145,7 +223,12 @@ function GeoRunner() {
 
   const handleYoutubeLoad = useCallback(async (urlOverride = null, nameOverride = null) => {
     const url = urlOverride || youtubeUrl
-    if (!url.trim()) return
+    console.log('🔄 handleYoutubeLoad called with URL:', url, 'nameOverride:', nameOverride)
+
+    if (!url.trim()) {
+      console.warn('⚠️ Empty URL, aborting')
+      return
+    }
 
     // Abort any previous request
     if (abortControllerRef.current) {
@@ -158,6 +241,7 @@ function GeoRunner() {
 
     setIsLoadingYoutube(true)
     setLoadingProgress('Fetching video info...')
+    console.log('📡 Fetching video info from backend...')
 
     try {
       if (!url.includes('youtube.com') && !url.includes('youtu.be')) {

@@ -25,8 +25,10 @@ RUN pip3 install --break-system-packages --no-build-isolation \
     madmom
 
 RUN pip3 install --break-system-packages \
-    yt-dlp \
     scipy
+
+# Install latest yt-dlp separately to ensure we get the newest version
+RUN pip3 install --break-system-packages --upgrade yt-dlp
 
 WORKDIR /app
 

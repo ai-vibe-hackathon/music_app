@@ -1360,12 +1360,12 @@ function RhythmGame() {
         </div>
 
         <div className="rhythm-game__canvas-wrapper">
-          {/* <canvas
+          <canvas
             ref={canvasRef}
-            width="337.5"
-            height="600"
+            width={GAME_WIDTH}
+            height={GAME_HEIGHT}
             className="equalizer-canvas-backdrop"
-          /> */}
+          />
 
             <canvas
               ref={gameCanvasRef}

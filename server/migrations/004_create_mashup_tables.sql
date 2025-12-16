@@ -90,7 +90,7 @@ BEGIN
   RETURN QUERY
   SELECT
     s.id,
-    s.title as name,
+    s.name,
     a.name as artist_name,
     s.bpm,
     s.musical_key,
@@ -106,9 +106,9 @@ BEGIN
   FROM songs s
   LEFT JOIN artists a ON s.artist_id = a.id
   CROSS JOIN (
-    SELECT bpm, musical_key
-    FROM songs
-    WHERE id = target_song_id
+    SELECT s2.bpm, s2.musical_key
+    FROM songs s2
+    WHERE s2.id = target_song_id
   ) target
   WHERE s.id != target_song_id
     AND s.bpm IS NOT NULL

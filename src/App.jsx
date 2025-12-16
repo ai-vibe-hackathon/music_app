@@ -264,6 +264,9 @@ function AppContent() {
                 >
                   Profile
                 </button>
+                <span className="nav-username">
+                  {user?.username}
+                </span>
                 <button
                   onClick={handleLogout}
                   className="nav-link logout-btn"
